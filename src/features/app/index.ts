@@ -17,6 +17,7 @@ import { LightEditStatus } from "./LightEditStatus";
 import { installAppearanceSync } from "./appearance";
 import { installLocaleSync, registerLocalizedActions } from "./locale";
 import { installMenuBridge } from "./menuBridge";
+import { installTouchBar } from "./touchBar";
 import { useProject } from "@/platform/project";
 import { projectActions, registerPowerSaveBanner } from "./projectActions";
 import { installAutoSync, settingsSyncActions } from "./settingsSync";
@@ -78,6 +79,7 @@ export function activate(): () => void {
     registerPowerSaveBanner(),
     registerInvalidateCachesActions(),
     installMenuBridge(),
+    installTouchBar(),
     installWindowTitle(),
     installCloseGuard(),
     installLaunchHandling(),

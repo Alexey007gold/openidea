@@ -48,6 +48,7 @@ mod state;
 mod theme_frame;
 #[cfg(target_os = "macos")]
 mod titlebar;
+mod touch_bar;
 mod tray;
 mod updates;
 mod web_server;
@@ -408,6 +409,7 @@ pub fn run() {
             {
                 page_swipe::forget(window.label());
                 titlebar::forget(window);
+                touch_bar::forget(window.label());
             }
             if let Some((windows::AuxKind::RunConfigs, parent)) = windows::auxiliary(window.label()) {
                 let _ = window.app_handle().emit_to(
