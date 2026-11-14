@@ -577,6 +577,17 @@ pub fn menu_set_disabled(window: WebviewWindow, app: AppHandle, menu_state: Stat
     }
 }
 
+#[desktop_command(trust = always)]
+#[tauri::command]
+#[specta::specta]
+pub fn touch_bar_set(window: WebviewWindow, buttons: Vec<crate::touch_bar::TouchBarButton>) -> IdeResult<()> {
+    #[cfg(target_os = "macos")]
+    crate::touch_bar::set(&window, buttons).map_err(|e| IdeError::internal(e.to_string()))?;
+    #[cfg(not(target_os = "macos"))]
+    let _ = (window, buttons);
+    Ok(())
+}
+
 #[derive(Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct LogLocation {
@@ -1212,6 +1223,7 @@ ide_command::desktop_domain!(
     menu_refresh,
     menu_set_disabled,
     menu_set_remote_recent,
+    touch_bar_set,
     window_begin_prompt,
     window_close_context,
     window_complete_launch,

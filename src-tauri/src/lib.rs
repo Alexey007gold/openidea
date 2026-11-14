@@ -39,6 +39,7 @@ mod state;
 mod theme_frame;
 #[cfg(target_os = "macos")]
 mod titlebar;
+mod touch_bar;
 mod tray;
 mod updates;
 mod web_server;
@@ -342,6 +343,7 @@ pub fn run() {
             {
                 page_swipe::forget(window.label());
                 titlebar::forget(window);
+                touch_bar::forget(window.label());
             }
             if windows::auxiliary_parent(window.label()).is_none() {
                 tracing::info!(window = window.label(), "project window closed");

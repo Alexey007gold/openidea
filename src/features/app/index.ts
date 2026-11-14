@@ -15,6 +15,7 @@ import { KeymapReferenceOverlay } from "./KeymapReference";
 import { LightEditStatus } from "./LightEditStatus";
 import { installLocaleSync, registerLocalizedActions } from "./locale";
 import { installMenuBridge } from "./menuBridge";
+import { installTouchBar } from "./touchBar";
 import { NewProjectOverlay } from "./NewProject";
 import { NewModuleOverlay } from "./NewModule";
 import { useProject } from "@/platform/project";
@@ -59,6 +60,7 @@ export function activate(): () => void {
     registerPowerSaveBanner(),
     registerInvalidateCachesActions(),
     installMenuBridge(),
+    installTouchBar(),
     installWindowTitle(),
     installCloseGuard(),
     installLaunchHandling(),
