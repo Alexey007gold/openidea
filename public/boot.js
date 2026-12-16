@@ -247,7 +247,11 @@ try {
 } catch {
   /* storage unavailable */
 }
-// Settings windows (`settings-<parent>`) load this page too: splash.css drops the logo for them.
-if (window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label?.startsWith("settings-")) {
-  document.documentElement.dataset.window = "settings";
+// Auxiliary windows (`settings-<parent>`, `diff-<parent>-<n>`, ...) load this page too: splash.css drops the logo for them.
+if (
+  /^(settings|comparison|diff|editor|toolwindow|deployment|new-project|clone|connect)-/.test(
+    window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label ?? "",
+  )
+) {
+  document.documentElement.dataset.window = "dialog";
 }

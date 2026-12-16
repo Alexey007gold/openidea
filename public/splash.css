@@ -70,11 +70,11 @@ body,
   animation: splash-fill var(--splash-progress-duration, 4s)
     var(--splash-progress-easing, cubic-bezier(0.1, 0.7, 0.3, 1)) both;
 }
-/* Settings window: a dialog, not a launch. Only the bar, and only if loading takes a while. */
-:root[data-window="settings"] .splash:not(.boot-error) {
+/* Auxiliary windows: a dialog, not a launch. Only the bar, and only if loading takes a while. */
+:root[data-window="dialog"] .splash:not(.boot-error) {
   animation-delay: 400ms;
 }
-:root[data-window="settings"] .splash:not(.boot-error) > :not(.splash-bar) {
+:root[data-window="dialog"] .splash:not(.boot-error) > :not(.splash-bar) {
   display: none;
 }
 @keyframes splash-in {
