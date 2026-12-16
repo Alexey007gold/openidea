@@ -20,7 +20,8 @@ use dispatch2::MainThreadBound;
 use objc2::{
   define_class, msg_send,
   rc::{autoreleasepool, Retained},
-  DefinedClass, MainThreadOnly,
+  runtime::Sel,
+  sel, DefinedClass, MainThreadOnly,
 };
 use objc2_app_kit::{
   NSEvent, NSEventType, NSResponder, NSWindow, NSWindowButton, NSWindowStyleMask,
@@ -89,6 +90,17 @@ define_class!(
           }
         }
         let _: () = msg_send![super(self), sendEvent: event];
+      }
+    }
+
+    #[unsafe(method(doCommandBySelector:))]
+    fn do_command_by_selector(&self, selector: Sel) {
+      unsafe {
+        let is_cancel = selector == sel!(cancelOperation:) || selector == sel!(cancel:);
+        if is_cancel && self.styleMask().contains(NSWindowStyleMask::FullScreen) {
+          return;
+        }
+        let _: () = msg_send![super(self), doCommandBySelector: selector];
       }
     }
   }
