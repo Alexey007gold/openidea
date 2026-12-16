@@ -477,6 +477,8 @@ fn track(window: &NSWindow, app: &tauri::AppHandle, label: &str) -> Tracked {
         let activation = name == unsafe { NSApplicationDidBecomeActiveNotification };
         let entering = name == unsafe { NSWindowWillEnterFullScreenNotification };
         let became_key = name == unsafe { NSWindowDidBecomeKeyNotification };
+        let settled_change = name == unsafe { NSWindowDidEnterFullScreenNotification }
+            || name == unsafe { NSWindowDidExitFullScreenNotification };
         let label = label.to_owned();
         let weak = Weak::new(window);
         let state = state.clone();
@@ -528,6 +530,9 @@ fn track(window: &NSWindow, app: &tauri::AppHandle, label: &str) -> Tracked {
                     let _ = app.run_on_main_thread(move || crate::macos::flush_deferred_joins(&handle));
                 }
                 app.state::<crate::state::AppState>().sink.emit(ide_core::IdeEvent::WindowFullscreenChanged);
+                if settled_change {
+                    let _ = crate::window_groups::persist(&app).await;
+                }
             });
         });
         let observer = unsafe {

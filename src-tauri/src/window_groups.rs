@@ -1535,7 +1535,8 @@ pub async fn persist(app: &AppHandle) -> IdeResult<()> {
                 .or_else(|| launch.project.clone().map(Into::into))
         })
     };
-    let Some(saved) = ide_workspace::window_groups::session(&groups, &windows, project_of) else {
+    let fullscreen_of = |label: &str| app.get_webview_window(label).is_some_and(|w| w.is_fullscreen().unwrap_or(false));
+    let Some(saved) = ide_workspace::window_groups::session(&groups, &windows, project_of, fullscreen_of) else {
         return Ok(());
     };
     tauri::async_runtime::spawn_blocking(move || {
@@ -1596,6 +1597,7 @@ pub async fn restore(app: &AppHandle, caller: &str) -> IdeResult<()> {
     let merge_all = open_in_tab_enabled(app);
     let can_wake = |path: &std::path::Path| windows::saved_project_launch(path).is_some();
     let mut restored = Vec::new();
+    let mut fullscreen = Vec::new();
     for group in order {
         let group_owns_caller = owns(group);
         // The caller's group, and every group once all are merged into it, has a window on screen
@@ -1641,10 +1643,16 @@ pub async fn restore(app: &AppHandle, caller: &str) -> IdeResult<()> {
             }
         }
         if !labels.is_empty() {
+            if group.fullscreen && cfg!(target_os = "macos") {
+                fullscreen.push(selected.clone().unwrap_or_else(|| labels[0].clone()));
+            }
             restored.push((labels, selected));
         }
     }
-    for group in ide_workspace::window_groups::plan_restore(&restored, caller, merge_all) {
+    let planned = ide_workspace::window_groups::plan_restore(&restored, caller, merge_all);
+    let mut to_fullscreen: Vec<String> =
+        fullscreen.iter().filter(|label| !planned.iter().any(|g| g.members.contains(label))).cloned().collect();
+    for group in planned {
         // Merge anchored on a live window so the saved selected tab can be woken on top of it.
         let active = if state.is_dormant(&group.selected) {
             group
@@ -1663,6 +1671,9 @@ pub async fn restore(app: &AppHandle, caller: &str) -> IdeResult<()> {
         } else {
             select_returning_label(app, &active, &active, false)?
         };
+        if group.members.iter().any(|m| fullscreen.contains(m)) && !to_fullscreen.contains(&selected_label) {
+            to_fullscreen.push(selected_label.clone());
+        }
         if let Some(current_group) = state.groups.lock().group(&selected_label).cloned() {
             for member in &current_group.members {
                 if member != &selected_label && app.get_webview_window(member).is_some() {
@@ -1670,6 +1681,9 @@ pub async fn restore(app: &AppHandle, caller: &str) -> IdeResult<()> {
                 }
             }
         }
+    }
+    for window in to_fullscreen.iter().filter_map(|label| app.get_webview_window(label)) {
+        let _ = window.set_fullscreen(true);
     }
     changed(app);
     persist(app).await?;
