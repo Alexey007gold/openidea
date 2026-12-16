@@ -138,6 +138,8 @@ export function ConsoleFindBar({
           <IconButton
             icon="arrow-up"
             title="Previous Occurrence"
+            data-touch-bar="arrow.up"
+            data-touch-bar-gap="large"
             shortcut={formatBinding("Shift+Enter")}
             size="small"
             disabled={count === 0}
@@ -146,6 +148,7 @@ export function ConsoleFindBar({
           <IconButton
             icon="arrow-down"
             title="Next Occurrence"
+            data-touch-bar="arrow.down"
             shortcut="↵"
             size="small"
             disabled={count === 0}

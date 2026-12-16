@@ -73,7 +73,7 @@ import { hideAllToolWindows, useToolWindowLayout } from "@/workbench/toolwindows
 import { useProject } from "@/platform/project";
 import { useVcs } from "../store";
 import { applyKeymapSettings, installKeyboardDispatcher, useKeymap } from "@/platform/keymap";
-import { setContext } from "@/platform/context";
+import { getContext, setContext } from "@/platform/context";
 import { registerCompareActions } from "../compare";
 import { registerVcsActions } from "../actions";
 
@@ -805,6 +805,17 @@ describe("Compare Previous / Next File buttons (#2492)", () => {
     render(<DiffEditor input={diffInput({ ...item, chain: [item] })} />);
     const counter = screen.getByRole("button", { name: "Go to Changed File" });
     expect(counter).toBeDisabled();
+  });
+
+  it.each([
+    [0, [false, true]],
+    [2, [true, false]],
+  ])("tells the file actions and the Touch Bar which way has a file at index %i", (index, [prev, next]) => {
+    render(<DiffEditor input={chained(index)} />);
+    fireEvent.focus(fileButtons()[0]!);
+    expect([getContext().diffPrevFile, getContext().diffNextFile]).toEqual([prev, next]);
+    fireEvent.blur(fileButtons()[0]!, { relatedTarget: document.body });
+    expect([getContext().diffPrevFile, getContext().diffNextFile]).toEqual([undefined, undefined]);
   });
 
   it("lists the change set's files from Go to Changed File", async () => {

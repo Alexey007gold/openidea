@@ -2356,6 +2356,17 @@ function TwoPaneDiff({
   };
   const position = chainPosition(input_);
   const [filesAnchor, setFilesAnchor] = useState<HTMLElement | null>(null);
+  const filesCounterRef = useRef<HTMLButtonElement>(null);
+  const hasPrevFile = !!chainNeighbour(input_, -1);
+  const hasNextFile = !!chainNeighbour(input_, 1);
+  const publishFiles = (focused: boolean) => {
+    setContext("diffPrevFile", focused ? hasPrevFile : undefined);
+    setContext("diffNextFile", focused ? hasNextFile : undefined);
+  };
+  useEffect(() => {
+    if (focusedDiffNavigator() === nav.current) publishFiles(true);
+  });
+  const goToChange = position && input_.chain ? () => setFilesAnchor(filesCounterRef.current) : undefined;
   const showChainFile = async (entry: DiffData) => {
     try {
       await indexDoc?.save();
@@ -2670,6 +2681,7 @@ function TwoPaneDiff({
     swapSides,
     showInExternalTool,
     viewer: viewerOf,
+    goToChange,
   });
   useLayoutEffect(() => {
     // Keep the registered navigator's identity while refreshing its handlers. Before paint, so a
@@ -2687,6 +2699,7 @@ function TwoPaneDiff({
       swapSides,
       showInExternalTool,
       viewer: viewerOf,
+      goToChange,
     });
   });
 
@@ -2695,6 +2708,8 @@ function TwoPaneDiff({
       if (focusedDiffNavigator() === nav.current) {
         setFocusedDiffNavigator(null);
         setContext("diffEditorFocus", false);
+        setContext("diffPrevFile", undefined);
+        setContext("diffNextFile", undefined);
       }
     },
     [],
@@ -2802,11 +2817,13 @@ function TwoPaneDiff({
       onFocusCapture={() => {
         setFocusedDiffNavigator(nav.current);
         setContext("diffEditorFocus", true);
+        publishFiles(true);
       }}
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null) && focusedDiffNavigator() === nav.current) {
           setFocusedDiffNavigator(null);
           setContext("diffEditorFocus", false);
+          publishFiles(false);
         }
       }}
     >
@@ -2844,18 +2861,19 @@ function TwoPaneDiff({
                   icon="arrow-left"
                   title="Compare Previous File"
                   shortcut={shortcutLabel("diff.prevFile")}
-                  disabled={!chainNeighbour(input_, -1)}
+                  disabled={!hasPrevFile}
                   onClick={() => file(-1)}
                 />
                 <IconButton
                   icon="arrow-right"
                   title="Compare Next File"
                   shortcut={shortcutLabel("diff.nextFile")}
-                  disabled={!chainNeighbour(input_, 1)}
+                  disabled={!hasNextFile}
                   onClick={() => file(1)}
                 />
                 {position && (
                   <IconButton
+                    ref={filesCounterRef}
                     icon="list"
                     className={styles.changedFiles}
                     aria-haspopup="dialog"
