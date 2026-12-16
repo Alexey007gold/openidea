@@ -182,3 +182,5 @@ codegen-units = 16
 # that requirement to 2.13. Drop it once a release supporting tauri 2.13 is published.
 [patch.crates-io]
 tauri-plugin-mcp-bridge = { path = "vendor/tauri-plugin-mcp-bridge" }
+# tao 0.38.0 with two macOS full screen fixes, see vendor/tao/OPENIDEA.md.
+tao = { path = "vendor/tao" }
