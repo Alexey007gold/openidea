@@ -782,7 +782,8 @@ pub async fn persist(app: &AppHandle) -> IdeResult<()> {
                 .or_else(|| launch.project.clone().map(Into::into))
         })
     };
-    let Some(saved) = ide_workspace::window_groups::session(&groups, &windows, project_of) else {
+    let fullscreen_of = |label: &str| app.get_webview_window(label).is_some_and(|w| w.is_fullscreen().unwrap_or(false));
+    let Some(saved) = ide_workspace::window_groups::session(&groups, &windows, project_of, fullscreen_of) else {
         return Ok(());
     };
     tauri::async_runtime::spawn_blocking(move || {
@@ -838,6 +839,7 @@ pub async fn restore(app: &AppHandle, caller: &str) -> IdeResult<()> {
     };
     let order = saved.iter().filter(|group| owns(group)).chain(saved.iter().filter(|group| !owns(group)));
     let mut restored = Vec::new();
+    let mut fullscreen = Vec::new();
     for group in order {
         let mut labels = Vec::new();
         let mut selected = None;
@@ -862,12 +864,24 @@ pub async fn restore(app: &AppHandle, caller: &str) -> IdeResult<()> {
             }
         }
         if !labels.is_empty() {
+            if group.fullscreen && cfg!(target_os = "macos") {
+                fullscreen.push(selected.clone().unwrap_or_else(|| labels[0].clone()));
+            }
             restored.push((labels, selected));
         }
     }
-    for group in ide_workspace::window_groups::plan_restore(&restored, caller, open_in_tab_enabled(app)) {
+    let planned = ide_workspace::window_groups::plan_restore(&restored, caller, open_in_tab_enabled(app));
+    fullscreen = fullscreen
+        .into_iter()
+        .map(|label| planned.iter().find(|g| g.members.contains(&label)).map_or(label, |g| g.selected.clone()))
+        .collect();
+    fullscreen.dedup();
+    for group in planned {
         state.groups.lock().merge(group.members, &group.selected)?;
         select(app, &group.selected, &group.selected)?;
+    }
+    for window in fullscreen.iter().filter_map(|label| app.get_webview_window(label)) {
+        let _ = window.set_fullscreen(true);
     }
     Ok(())
 }

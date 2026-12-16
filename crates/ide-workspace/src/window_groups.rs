@@ -216,22 +216,27 @@ pub struct SavedWindows {
     pub projects: Vec<PathBuf>,
     /// Index into `projects` of the group's selected tab.
     pub selected: usize,
+    /// Whether the window (the group's selected tab) was full screen.
+    #[serde(default)]
+    pub fullscreen: bool,
 }
 
 /// The project windows open now, to reopen at the next start: every group with its selected
 /// tab, then each window outside a group, in the order of `windows`. `project_of` gives a
 /// window's project (`None` for the welcome screen or LightEdit). `None` while a grouped
 /// window has no project yet (a restored member still opening): keep the previous session.
+/// `fullscreen_of` says whether a window is full screen.
 pub fn session(
     groups: &[WindowGroup],
     windows: &[String],
     project_of: impl Fn(&str) -> Option<PathBuf>,
+    fullscreen_of: impl Fn(&str) -> bool,
 ) -> Option<Vec<SavedWindows>> {
     let mut saved = Vec::new();
     for group in groups {
         let projects: Option<Vec<PathBuf>> = group.members.iter().map(|label| project_of(label)).collect();
         let selected = group.members.iter().position(|l| l == &group.selected).unwrap_or(0);
-        saved.push(SavedWindows { projects: projects?, selected });
+        saved.push(SavedWindows { projects: projects?, selected, fullscreen: fullscreen_of(&group.selected) });
     }
     for label in windows {
         if groups.iter().any(|g| g.members.contains(label)) {
@@ -240,7 +245,7 @@ pub fn session(
         if let Some(project) = project_of(label)
             && !saved.iter().any(|s| s.projects.contains(&project))
         {
-            saved.push(SavedWindows { projects: vec![project], selected: 0 });
+            saved.push(SavedWindows { projects: vec![project], selected: 0, fullscreen: fullscreen_of(label) });
         }
     }
     Some(saved)
@@ -352,15 +357,15 @@ mod tests {
             _ => None,
         };
         assert_eq!(
-            session(&groups, &windows, project_of).unwrap(),
+            session(&groups, &windows, project_of, |label| label == "project-2" || label == "project-3").unwrap(),
             [
-                SavedWindows { projects: vec!["/b".into(), "/c".into()], selected: 1 },
-                SavedWindows { projects: vec!["/a".into()], selected: 0 },
-                SavedWindows { projects: vec!["/d".into()], selected: 0 },
+                SavedWindows { projects: vec!["/b".into(), "/c".into()], selected: 1, fullscreen: true },
+                SavedWindows { projects: vec!["/a".into()], selected: 0, fullscreen: false },
+                SavedWindows { projects: vec!["/d".into()], selected: 0, fullscreen: true },
             ]
         );
         // A grouped window still opening its project: keep the previous session.
-        assert_eq!(session(&groups, &windows, |l| (l != "project-2").then(|| PathBuf::from(l))), None);
+        assert_eq!(session(&groups, &windows, |l| (l != "project-2").then(|| PathBuf::from(l)), |_| false), None);
     }
 
     #[test]

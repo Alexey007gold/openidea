@@ -375,6 +375,8 @@ pub(crate) struct AuxGeometry {
     pub height: f64,
     #[serde(default)]
     pub maximized: bool,
+    #[serde(default)]
+    pub fullscreen: bool,
 }
 
 #[derive(Default)]
@@ -2335,6 +2337,10 @@ pub fn open_auxiliary_window(app: &AppHandle, caller: &WebviewWindow, aux: AuxWi
         tracing::warn!("cannot place {} window: {e}", aux.kind.name());
     }
     focus(&window);
+    #[cfg(target_os = "macos")]
+    if macos_geom.fullscreen {
+        let _ = window.set_fullscreen(true);
+    }
     Ok(())
 }
 
@@ -2585,13 +2591,17 @@ pub fn open_connect_window(app: &AppHandle, parent: &WebviewWindow, background: 
 #[cfg(any(target_os = "macos", test))]
 fn resolve_aux_geometry(saved: Option<AuxGeometry>, default_size: (f64, f64), min_size: (f64, f64)) -> AuxGeometry {
     match saved.filter(|g| g.width.is_finite() && g.height.is_finite() && g.width > 0.0 && g.height > 0.0) {
-        Some(g) => {
-            AuxGeometry { width: g.width.max(min_size.0), height: g.height.max(min_size.1), maximized: g.maximized }
-        }
+        Some(g) => AuxGeometry {
+            width: g.width.max(min_size.0),
+            height: g.height.max(min_size.1),
+            maximized: g.maximized,
+            fullscreen: g.fullscreen,
+        },
         None => AuxGeometry {
             width: default_size.0.max(min_size.0),
             height: default_size.1.max(min_size.1),
             maximized: false,
+            fullscreen: false,
         },
     }
 }
@@ -2647,54 +2657,67 @@ fn same_cocoa_frame(a: objc2_foundation::NSRect, b: objc2_foundation::NSRect) ->
 #[cfg(target_os = "macos")]
 fn track_auxiliary_geometry(window: &WebviewWindow, kind: AuxKind, default_size: (f64, f64), min_size: (f64, f64)) {
     let tracked = window.clone();
-    window.on_window_event(move |event| match event {
-        tauri::WindowEvent::Resized(_) => {
-            if objc2::MainThreadMarker::new().is_none() {
-                return;
-            }
-            let Ok(ptr) = tracked.ns_window() else { return };
-            let ns_win = unsafe { &*ptr.cast::<objc2_app_kit::NSWindow>() };
-            if !ns_win.isVisible()
-                || ns_win.isMiniaturized()
-                || ns_win.styleMask().contains(objc2_app_kit::NSWindowStyleMask::FullScreen)
-            {
-                return;
-            }
-            let frame = ns_win.frame();
-            let content = ns_win.contentRectForFrameRect(frame);
-            let maximized = ns_win.screen().is_some_and(|s| same_cocoa_frame(frame, s.visibleFrame()));
+    let closing = std::sync::atomic::AtomicBool::new(false);
+    window.on_window_event(move |event| {
+        let record = |update: &dyn Fn(&mut AuxGeometry)| {
             let Some(state) = tracked.try_state::<WindowsState>() else { return };
             let mut guard = state.aux_geometry.lock();
             let map = guard.get_or_insert_with(|| {
                 aux_state_path(tracked.app_handle()).map_or_else(HashMap::new, |p| load_aux_geometry_map(&p))
             });
-            let entry = map.entry(kind.name().to_owned()).or_insert(AuxGeometry {
+            update(map.entry(kind.name().to_owned()).or_insert(AuxGeometry {
                 width: default_size.0.max(min_size.0),
                 height: default_size.1.max(min_size.1),
                 maximized: false,
-            });
-            entry.maximized = maximized;
-            if !maximized && content.size.width >= min_size.0 && content.size.height >= min_size.1 {
-                entry.width = content.size.width;
-                entry.height = content.size.height;
-            }
-        }
-        tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed => {
-            let app = tracked.app_handle().clone();
-            let Some(path) = aux_state_path(&app) else { return };
-            let Some(snapshot) = app.try_state::<WindowsState>().and_then(|w| w.aux_geometry.lock().clone()) else {
-                return;
-            };
-            std::mem::drop(tauri::async_runtime::spawn_blocking(move || {
-                if let Ok(bytes) = serde_json::to_vec_pretty(&snapshot) {
-                    if let Some(parent) = path.parent() {
-                        let _ = std::fs::create_dir_all(parent);
-                    }
-                    let _ = ide_vfs::write_atomic(&path, &bytes);
-                }
+                fullscreen: false,
             }));
+        };
+        match event {
+            tauri::WindowEvent::Resized(_) => {
+                if objc2::MainThreadMarker::new().is_none() || closing.load(std::sync::atomic::Ordering::SeqCst) {
+                    return;
+                }
+                let Ok(ptr) = tracked.ns_window() else { return };
+                let ns_win = unsafe { &*ptr.cast::<objc2_app_kit::NSWindow>() };
+                if !ns_win.isVisible() || ns_win.isMiniaturized() {
+                    return;
+                }
+                if ns_win.styleMask().contains(objc2_app_kit::NSWindowStyleMask::FullScreen) {
+                    record(&|entry| entry.fullscreen = true);
+                    return;
+                }
+                let frame = ns_win.frame();
+                let content = ns_win.contentRectForFrameRect(frame);
+                let maximized = ns_win.screen().is_some_and(|s| same_cocoa_frame(frame, s.visibleFrame()));
+                record(&|entry| {
+                    entry.fullscreen = false;
+                    entry.maximized = maximized;
+                    if !maximized && content.size.width >= min_size.0 && content.size.height >= min_size.1 {
+                        entry.width = content.size.width;
+                        entry.height = content.size.height;
+                    }
+                });
+            }
+            tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed => {
+                if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
+                    closing.store(true, std::sync::atomic::Ordering::SeqCst);
+                }
+                let app = tracked.app_handle().clone();
+                let Some(path) = aux_state_path(&app) else { return };
+                let Some(snapshot) = app.try_state::<WindowsState>().and_then(|w| w.aux_geometry.lock().clone()) else {
+                    return;
+                };
+                std::mem::drop(tauri::async_runtime::spawn_blocking(move || {
+                    if let Ok(bytes) = serde_json::to_vec_pretty(&snapshot) {
+                        if let Some(parent) = path.parent() {
+                            let _ = std::fs::create_dir_all(parent);
+                        }
+                        let _ = ide_vfs::write_atomic(&path, &bytes);
+                    }
+                }));
+            }
+            _ => {}
         }
-        _ => {}
     });
 }
 
@@ -4370,23 +4393,23 @@ mod tests {
         // Undersized or invalid saved auxiliary geometry clamps up to min_size.
         assert_eq!(
             resolve_aux_geometry(
-                Some(AuxGeometry { width: 350.0, height: 177.0, maximized: false }),
+                Some(AuxGeometry { width: 350.0, height: 177.0, maximized: false, fullscreen: false }),
                 SETTINGS_SIZE,
                 SETTINGS_MIN_SIZE,
             ),
-            AuxGeometry { width: 900.0, height: 700.0, maximized: false },
+            AuxGeometry { width: 900.0, height: 700.0, maximized: false, fullscreen: false },
         );
         assert_eq!(
             resolve_aux_geometry(None, SETTINGS_SIZE, SETTINGS_MIN_SIZE),
-            AuxGeometry { width: 980.0, height: 720.0, maximized: false },
+            AuxGeometry { width: 980.0, height: 720.0, maximized: false, fullscreen: false },
         );
         assert_eq!(
             resolve_aux_geometry(
-                Some(AuxGeometry { width: 1180.0, height: 820.0, maximized: true }),
+                Some(AuxGeometry { width: 1180.0, height: 820.0, maximized: true, fullscreen: true }),
                 SETTINGS_SIZE,
                 SETTINGS_MIN_SIZE,
             ),
-            AuxGeometry { width: 1180.0, height: 820.0, maximized: true },
+            AuxGeometry { width: 1180.0, height: 820.0, maximized: true, fullscreen: true },
         );
 
         // Cocoa bottom-left visibleFrame: y=50..1090 (Dock=50, menu=37 on 1127pt display),
