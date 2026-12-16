@@ -958,7 +958,11 @@ impl WindowDelegate {
     let maximized = self.ivars().maximized.get();
     let mask = self.saved_style();
 
-    self.set_style_mask(mask);
+    let attached = unsafe { self.ivars().ns_view.window() }
+      .is_some_and(|window| std::ptr::eq(&*window, self.window()));
+    if attached && unsafe { !self.window().styleMask().contains(NSWindowStyleMask::FullScreen) } {
+      self.set_style_mask(mask);
+    }
     self.set_maximized(maximized);
   }
 
