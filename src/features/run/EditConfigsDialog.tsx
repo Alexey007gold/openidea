@@ -529,6 +529,8 @@ function EditConfigsDialog() {
                     size="small"
                     iconSize={14}
                     title="Add New Configuration"
+                    data-touch-bar="plus"
+                    data-touch-bar-title=""
                     onClick={() => openAdd()}
                   />
                   <IconButton

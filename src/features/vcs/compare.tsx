@@ -306,7 +306,16 @@ export function registerCompareActions(): () => void {
       category: "Diff",
       icon: "arrow-right",
       when: "diffEditorFocus",
+      enabled: ({ ctx }) => ctx.diffNextFile !== false,
       run: () => focusedDiffNavigator()?.file(1),
+    },
+    {
+      id: "diff.goToChange",
+      title: "Go to Change…",
+      category: "Diff",
+      when: "diffEditorFocus",
+      enabled: () => !!focusedDiffNavigator()?.goToChange,
+      run: () => focusedDiffNavigator()?.goToChange?.(),
     },
     {
       id: "diff.prevFile",
@@ -314,6 +323,7 @@ export function registerCompareActions(): () => void {
       category: "Diff",
       icon: "arrow-left",
       when: "diffEditorFocus",
+      enabled: ({ ctx }) => ctx.diffPrevFile !== false,
       run: () => focusedDiffNavigator()?.file(-1),
     },
     {

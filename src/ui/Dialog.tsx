@@ -109,6 +109,7 @@ export function DialogButtons({
           title={given(b.title)}
           data-autofocus={b.autoFocus ? "" : undefined}
           data-dialog-default={b.role === "default" ? "" : undefined}
+          data-touch-bar=""
           onClick={b.onClick ?? (b.role === "cancel" ? onCancel : undefined)}
         >
           {given(b.label)}

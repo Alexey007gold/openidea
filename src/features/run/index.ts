@@ -1511,6 +1511,7 @@ export function activate(): () => void {
         const gradle = useBuildModel.getState().model?.gradle ?? [];
         const build = selectedBuildTarget(selected, s.configs, projectRoot, gradle);
         setContext("run.selectedKind", selected?.kind ?? "");
+        setContext("run.selectedName", selected?.name ?? "");
         setContext("run.cmakeBuild", build.cmake);
         setContext("run.buildTarget", build.target);
         setContext("run.buildTargetName", build.name);
@@ -1531,6 +1532,7 @@ export function activate(): () => void {
         unsubModel();
         unsubProject();
         setContext("run.selectedKind", "");
+        setContext("run.selectedName", "");
         setContext("run.cmakeBuild", null);
         setContext("run.buildTarget", null);
         setContext("run.buildTargetName", null);

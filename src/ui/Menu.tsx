@@ -478,7 +478,11 @@ export function MenuList({
                   {r.checked ? <Icon name="check" size={13} /> : r.icon ? <Icon name={r.icon} size={14} /> : null}
                 </span>
               )}
-              <span className={clsx(styles.label, split > 0 && styles.splitLabel)} title={r.hint ? undefined : r.label}>
+              <span
+                className={clsx(styles.label, split > 0 && styles.splitLabel)}
+                title={r.hint ? undefined : r.label}
+                data-touch-bar-label=""
+              >
                 {split ? (
                   <>
                     <span className={styles.labelStart}>{characters.slice(0, split).join("")}</span>

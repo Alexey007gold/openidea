@@ -220,6 +220,8 @@ export function TerminalFindBar({ sessionKey }: { sessionKey: string | null }) {
           <IconButton
             icon="arrow-up"
             title="Previous Occurrence"
+            data-touch-bar="arrow.up"
+            data-touch-bar-gap="large"
             shortcut={formatBinding("Shift+Enter")}
             size="small"
             disabled={!query || !result?.count}
@@ -228,6 +230,7 @@ export function TerminalFindBar({ sessionKey }: { sessionKey: string | null }) {
           <IconButton
             icon="arrow-down"
             title="Next Occurrence"
+            data-touch-bar="arrow.down"
             shortcut="↵"
             size="small"
             disabled={!query || !result?.count}
