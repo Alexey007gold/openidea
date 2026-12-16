@@ -21,6 +21,7 @@ export interface DiffNavigator {
   showInExternalTool(): boolean;
   /** The built panes, for diff viewer contributions' actions (null while loading). */
   viewer?(): DiffViewerHost | null;
+  goToChange?(): void;
 }
 
 let focused: DiffNavigator | null = null;

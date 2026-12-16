@@ -1067,7 +1067,7 @@ function FindInFilesDialog() {
             {!phone && (
               <div className={styles.footerGroup}>
                 <kbd className={styles.okHint}>{formatBinding(hostBinding("Meta+Enter"))}</kbd>
-                <Button disabled={!query?.pattern} onClick={pin}>
+                <Button disabled={!query?.pattern} onClick={pin} data-touch-bar="" data-touch-bar-highlight="">
                   <T>Open in Find Window</T>
                 </Button>
               </div>

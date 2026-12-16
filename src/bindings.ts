@@ -3653,7 +3653,7 @@ export const commands = {
 	 *  Cancel with `cancel_request(request)`.
 	 */
 	toolsUpdates: (request: RequestId) => typedError<ToolUpdate[], IdeError>(__TAURI_INVOKE("tools_updates", { request })),
-	touchBarSet: (buttons: TouchBarButton[]) => typedError<null, IdeError>(__TAURI_INVOKE("touch_bar_set", { buttons })),
+	touchBarSet: (layout: TouchBarLayout) => typedError<null, IdeError>(__TAURI_INVOKE("touch_bar_set", { layout })),
 	undoWorkspaceEdit: (id: number) => typedError<null, IdeError>(__TAURI_INVOKE("undo_workspace_edit", { id })),
 	/**
 	 *  Adds the OpenIDEA package to the Unity project's manifest, or raises its version. Unity installs
@@ -24610,14 +24610,31 @@ export type ToolchainKind =
 "docker";
 
 export type TouchBarButton = {
-	action: string,
+	id: string,
 	title: string,
-	icon: TouchBarIcon,
+	symbol: string | null,
 	showTitle: boolean,
 	enabled: boolean,
+	highlighted: boolean,
 };
 
-export type TouchBarIcon = "previousDifference" | "nextDifference" | "previousFile" | "nextFile" | "stepOver" | "stepInto" | "stepOut" | "resume" | "stop";
+export type TouchBarItem = {
+	kind: "button",
+} & TouchBarButton | { kind: "space"; size: TouchBarSpace } | {
+	kind: "scrubber",
+} & TouchBarScrubber;
+
+export type TouchBarLayout = {
+	items: TouchBarItem[],
+	centered: boolean,
+};
+
+export type TouchBarScrubber = {
+	id: string,
+	items: string[],
+};
+
+export type TouchBarSpace = "small" | "large" | "flexible";
 
 /**  Something the user must know to read the trace correctly. */
 export type TraceBanner = { kind: "truncated"; dropped: number } | 

@@ -111,6 +111,8 @@ export interface SearchFieldProps extends Omit<InputHTMLAttributes<HTMLInputElem
   onHistory?: () => void;
 }
 
+const FIND_TOGGLE_SYMBOLS: Record<string, string> = { case: "textformat", word: "w.square", regex: "asterisk" };
+
 const isNewLineKey = (e: KeyboardEvent) => e.key === "Enter" && e.shiftKey && (e.metaKey || e.ctrlKey) && !e.altKey;
 
 interface FieldCommands {
@@ -341,6 +343,8 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
             size="small"
             pressed={t.pressed}
             onMouseDown={(e) => e.preventDefault()}
+            data-touch-bar={FIND_TOGGLE_SYMBOLS[t.id]}
+            data-touch-bar-ctrl={t.id === "case" || t.id === "word" ? "" : undefined}
             onClick={() => t.onToggle(!t.pressed)}
           />
         ))

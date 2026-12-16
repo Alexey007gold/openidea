@@ -736,6 +736,8 @@ export function FindPanel({ target, version, replace, seq, onFocus, onReplaceSho
           <IconButton
             icon="arrow-up"
             title="Previous Occurrence"
+            data-touch-bar="arrow.up"
+            data-touch-bar-gap="large"
             shortcut={formatBinding("Shift+Enter")}
             size="small"
             onMouseDown={(e) => e.preventDefault()}
@@ -744,6 +746,7 @@ export function FindPanel({ target, version, replace, seq, onFocus, onReplaceSho
           <IconButton
             icon="arrow-down"
             title="Next Occurrence"
+            data-touch-bar="arrow.down"
             shortcut={formatBinding("Enter")}
             size="small"
             onMouseDown={(e) => e.preventDefault()}

@@ -595,11 +595,11 @@ pub fn menu_set_disabled(window: WebviewWindow, app: AppHandle, menu_state: Stat
 #[desktop_command(trust = always)]
 #[tauri::command]
 #[specta::specta]
-pub fn touch_bar_set(window: WebviewWindow, buttons: Vec<crate::touch_bar::TouchBarButton>) -> IdeResult<()> {
+pub fn touch_bar_set(window: WebviewWindow, layout: crate::touch_bar::TouchBarLayout) -> IdeResult<()> {
     #[cfg(target_os = "macos")]
-    crate::touch_bar::set(&window, buttons).map_err(|e| IdeError::internal(e.to_string()))?;
+    crate::touch_bar::set(&window, layout).map_err(|e| IdeError::internal(e.to_string()))?;
     #[cfg(not(target_os = "macos"))]
-    let _ = (window, buttons);
+    let _ = (window, layout);
     Ok(())
 }
 
