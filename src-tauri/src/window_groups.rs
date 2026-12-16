@@ -275,8 +275,14 @@ pub fn frame_changed(app: &AppHandle, label: &str) {
 /// fullscreen Space as a whole.
 pub fn toggle_fullscreen(window: &WebviewWindow) -> IdeResult<bool> {
     let err = |e: tauri::Error| IdeError::internal(e.to_string());
-    let on = !window.is_fullscreen().map_err(err)?;
-    window.set_fullscreen(on).map_err(err)?;
+    #[cfg(target_os = "macos")]
+    let on = crate::macos::toggle_full_screen(window).map_err(err)?;
+    #[cfg(not(target_os = "macos"))]
+    let on = {
+        let on = !window.is_fullscreen().map_err(err)?;
+        window.set_fullscreen(on).map_err(err)?;
+        on
+    };
     Ok(on)
 }
 
@@ -723,123 +729,110 @@ fn rollback_join(
     reverted
 }
 
-pub async fn merge(app: &AppHandle, caller: &str) -> IdeResult<()> {
+fn mergeable(app: &AppHandle, caller: &str) -> IdeResult<Vec<String>> {
     let all_windows = windows::project_window_labels(app);
     let members =
         ide_workspace::window_groups::merge_candidates(&all_windows, caller, |label| is_project_window(app, label));
     if members.len() < 2 || !members.iter().any(|label| label == caller) {
         return Err(IdeError::invalid("Open at least two project windows to create a window group"));
     }
-    // Windows in full screen, or already leaving it (another Merge All, the user): an `entered`
-    // left over from a failed entry is neither, so it cannot hold Merge All up.
-    #[cfg(target_os = "macos")]
-    let leaving: Vec<_> = {
-        let windows: Vec<_> = members.iter().filter_map(|label| app.get_webview_window(label)).collect();
-        let states = crate::titlebar::fullscreen_states(&windows).map_err(|e| IdeError::internal(e.to_string()))?;
-        windows
-            .into_iter()
-            .zip(states)
-            .filter(|(w, (_, leaving))| *leaving || w.is_fullscreen().unwrap_or(false))
-            .map(|(w, _)| w)
-            .collect()
-    };
+    Ok(members)
+}
+
+/// Members grouped with a window outside `members` (e.g. a non-project window), and each such
+/// group's survivor paired with the selected member it replaces on screen.
+fn split_from_outsiders(app: &AppHandle, members: &[String]) -> (Vec<String>, Vec<(String, String)>) {
+    let state = app.state::<WindowsState>();
+    let member_set: HashSet<&str> = members.iter().map(String::as_str).collect();
+    let groups = state.groups.lock();
+    let mut split = Vec::new();
+    let mut survivors = Vec::new();
+    for group in groups.groups() {
+        let has_in = group.members.iter().any(|m| member_set.contains(m.as_str()));
+        let has_out = group.members.iter().any(|m| !member_set.contains(m.as_str()));
+        if has_in && has_out {
+            for m in &group.members {
+                if member_set.contains(m.as_str()) {
+                    split.push(m.clone());
+                }
+            }
+            if member_set.contains(group.selected.as_str())
+                && let Some(survivor) = group.members.iter().find(|m| !member_set.contains(m.as_str()))
+            {
+                survivors.push((survivor.clone(), group.selected.clone()));
+            }
+        }
+    }
+    (split, survivors)
+}
+
+/// Dormant tabs of the groups being merged stay in the new group.
+fn dormant_extras(app: &AppHandle, members: &[String]) -> Vec<String> {
+    let state = app.state::<WindowsState>();
+    let member_set: HashSet<&str> = members.iter().map(String::as_str).collect();
+    let groups = state.groups.lock();
+    let mut extras: Vec<String> = Vec::new();
+    for group in groups.groups() {
+        if group.members.iter().any(|m| member_set.contains(m.as_str())) {
+            for m in &group.members {
+                if state.is_dormant(m) && !member_set.contains(m.as_str()) && !extras.iter().any(|e| e == m) {
+                    extras.push(m.clone());
+                }
+            }
+        }
+    }
+    extras
+}
+
+#[cfg(target_os = "macos")]
+pub async fn merge(app: &AppHandle, caller: &str) -> IdeResult<()> {
+    let err = |e: tauri::Error| IdeError::internal(e.to_string());
+    let labels = mergeable(app, caller)?;
+    let (split_members, _) = split_from_outsiders(app, &labels);
+    for label in &split_members {
+        if let Some(window) = app.get_webview_window(label) {
+            crate::macos::move_tab_to_new_window(&window).map_err(err)?;
+        }
+    }
+    let window = app.get_webview_window(caller).ok_or_else(|| IdeError::not_found("Window closed"))?;
+    let members = labels.iter().filter_map(|label| app.get_webview_window(label)).collect();
+    let others = app.webview_windows().into_values().filter(|w| !labels.iter().any(|l| l == w.label())).collect();
+    let merged = crate::macos::merge_all_windows(&window, members, others).map_err(err)?;
+    if merged.len() < 2 {
+        return Err(IdeError::invalid("Open at least two project windows to create a window group"));
+    }
+    let mut merged = merged;
+    merged.extend(dormant_extras(app, &labels));
+    app.state::<WindowsState>().groups.lock().merge(merged, caller)?;
+    changed(app);
+    app.state::<AppState>().sink.emit(IdeEvent::WindowFullscreenChanged);
+    Ok(())
+}
+
+#[cfg(not(target_os = "macos"))]
+pub async fn merge(app: &AppHandle, caller: &str) -> IdeResult<()> {
+    let members = mergeable(app, caller)?;
     // Native fullscreen puts each window in a separate Space; leave it before grouping.
     for label in &members {
         if let Some(window) = app.get_webview_window(label) {
             window.set_fullscreen(false).map_err(|e| IdeError::internal(e.to_string()))?;
         }
     }
-    // Leaving full screen animates after `set_fullscreen` returns, and moving tabs into a window
-    // still leaving it raises an Objective-C exception that aborts the app.
-    #[cfg(target_os = "macos")]
-    if !leaving.is_empty() {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-        while crate::titlebar::fullscreen_states(&leaving)
-            .map_err(|e| IdeError::internal(e.to_string()))?
-            .iter()
-            .any(|(entered, _)| *entered)
-        {
-            if std::time::Instant::now() >= deadline {
-                return Err(IdeError::invalid("Project windows are still leaving full screen"));
+    let (_, leftover_survivors) = split_from_outsiders(app, &members);
+    for (label, replaced) in &leftover_survivors {
+        if let Some(window) = app.get_webview_window(label) {
+            #[cfg(windows)]
+            if let Some(from) = app.get_webview_window(replaced) {
+                frames::align_hidden_fullscreen(&from, &window);
             }
-            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-        }
-        // Project windows may have opened or closed while waiting.
-        let now = windows::project_window_labels(app);
-        let now = ide_workspace::window_groups::merge_candidates(&now, caller, |label| is_project_window(app, label));
-        if now.iter().collect::<HashSet<_>>() != members.iter().collect::<HashSet<_>>() {
-            return Err(IdeError::invalid("Project windows changed while leaving full screen"));
+            #[cfg(not(windows))]
+            let _ = replaced;
+            let _ = window.show();
         }
     }
-    // If a member is currently grouped with a window outside `members` (e.g. a non-project
-    // window), separate it from that native/frame group before merging.
-    let state = app.state::<WindowsState>();
-    let member_set: HashSet<&str> = members.iter().map(String::as_str).collect();
-    // Each survivor is paired with the selected member it replaces on screen.
-    let (split_members, leftover_survivors): (Vec<String>, Vec<(String, String)>) = {
-        let groups = state.groups.lock();
-        let mut split = Vec::new();
-        let mut survivors = Vec::new();
-        for group in groups.groups() {
-            let has_in = group.members.iter().any(|m| member_set.contains(m.as_str()));
-            let has_out = group.members.iter().any(|m| !member_set.contains(m.as_str()));
-            if has_in && has_out {
-                for m in &group.members {
-                    if member_set.contains(m.as_str()) {
-                        split.push(m.clone());
-                    }
-                }
-                if member_set.contains(group.selected.as_str())
-                    && let Some(survivor) = group.members.iter().find(|m| !member_set.contains(m.as_str()))
-                {
-                    survivors.push((survivor.clone(), group.selected.clone()));
-                }
-            }
-        }
-        (split, survivors)
-    };
-    #[cfg(target_os = "macos")]
-    {
-        let _ = &leftover_survivors;
-        for label in &split_members {
-            if let Some(window) = app.get_webview_window(label) {
-                crate::macos::move_tab_to_new_window(&window).map_err(|e| IdeError::internal(e.to_string()))?;
-            }
-        }
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = &split_members;
-        for (label, replaced) in &leftover_survivors {
-            if let Some(window) = app.get_webview_window(label) {
-                #[cfg(windows)]
-                if let Some(from) = app.get_webview_window(replaced) {
-                    frames::align_hidden_fullscreen(&from, &window);
-                }
-                #[cfg(not(windows))]
-                let _ = replaced;
-                let _ = window.show();
-            }
-        }
-    }
-    // Dormant tabs of the groups being merged stay in the new group.
-    let dormant_extras: Vec<String> = {
-        let groups = state.groups.lock();
-        let mut extras = Vec::new();
-        for group in groups.groups() {
-            if group.members.iter().any(|m| member_set.contains(m.as_str())) {
-                for m in &group.members {
-                    if state.is_dormant(m) && !member_set.contains(m.as_str()) && !extras.iter().any(|e| e == m) {
-                        extras.push(m.clone());
-                    }
-                }
-            }
-        }
-        extras
-    };
     let mut merged = members;
-    merged.extend(dormant_extras);
-    state.groups.lock().merge(merged, caller)?;
+    merged.extend(dormant_extras(app, &merged));
+    app.state::<WindowsState>().groups.lock().merge(merged, caller)?;
     let result = select(app, caller, caller);
     changed(app);
     result
@@ -892,8 +885,11 @@ pub fn detach(app: &AppHandle, caller: &str) -> IdeResult<()> {
     let window = app.get_webview_window(caller);
     // A tab moved out of a fullscreen group stays fullscreen in a Space of its own.
     #[cfg(target_os = "macos")]
-    if let Some(window) = &window {
-        crate::macos::move_tab_to_new_window(window).map_err(err)?;
+    if let Some(window) = &window
+        && crate::macos::move_tab_to_new_window(window).map_err(err)?
+    {
+        changed(app);
+        return Ok(());
     }
     if let Some(next) = next.as_deref().and_then(|label| app.get_webview_window(label)) {
         #[cfg(target_os = "macos")]

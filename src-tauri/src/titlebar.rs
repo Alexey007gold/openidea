@@ -476,6 +476,7 @@ fn track(window: &NSWindow, app: &tauri::AppHandle, label: &str) -> Tracked {
     let observe = |name, change: fn(&Fullscreen)| {
         let activation = name == unsafe { NSApplicationDidBecomeActiveNotification };
         let entering = name == unsafe { NSWindowWillEnterFullScreenNotification };
+        let became_key = name == unsafe { NSWindowDidBecomeKeyNotification };
         let label = label.to_owned();
         let weak = Weak::new(window);
         let state = state.clone();
@@ -489,6 +490,12 @@ fn track(window: &NSWindow, app: &tauri::AppHandle, label: &str) -> Tracked {
             }
             let was_blocked = state.blocks_join();
             change(&state);
+            if became_key
+                && state.phase.get() == Phase::Desktop
+                && weak.load().is_some_and(|w| w.styleMask().contains(NSWindowStyleMask::FullScreen))
+            {
+                state.did_enter();
+            }
             let settled = was_blocked && !state.blocks_join();
             if let Some(window) = weak.load() {
                 sync_chrome(&window, &state, height.get(), &buttons, &strip);
@@ -623,32 +630,6 @@ pub fn set_height(window: &tauri::WebviewWindow, height: f64) -> tauri::Result<(
 /// Main thread only, in the same turn as the native tab move.
 pub fn fullscreen_blocks_join(label: &str) -> bool {
     WINDOWS.with_borrow(|tracked| tracked.get(label).is_some_and(|window| window.state.blocks_join()))
-}
-
-/// For each of `windows`: whether it is in native full screen or on its way in or out, and whether
-/// it is leaving (from `willExit` to `didExit`).
-pub fn fullscreen_states(windows: &[tauri::WebviewWindow]) -> tauri::Result<Vec<(bool, bool)>> {
-    let Some(first) = windows.first() else { return Ok(Vec::new()) };
-    let labels: Vec<String> = windows.iter().map(|w| w.label().to_owned()).collect();
-    let check = move || {
-        WINDOWS.with_borrow(|tracked| {
-            let state = |l: &String| {
-                tracked.get(l).map(|t| {
-                    let phase = t.state.phase.get();
-                    (phase != Phase::Desktop, phase == Phase::Leaving)
-                })
-            };
-            labels.iter().map(|l| state(l).unwrap_or_default()).collect()
-        })
-    };
-    if MainThreadMarker::new().is_some() {
-        return Ok(check());
-    }
-    let (tx, rx) = std::sync::mpsc::sync_channel(1);
-    first.run_on_main_thread(move || {
-        let _ = tx.send(check());
-    })?;
-    rx.recv().map_err(|_| tauri::Error::FailedToReceiveMessage)
 }
 
 /// Stops tracking a destroyed window, which removes its notification observers.
