@@ -316,6 +316,26 @@ describe("git blame gutter and commit popup", () => {
     );
   });
 
+  it("selects the line's commit in the log and opens the file's diff on a click", async () => {
+    const path = "/repo/src/main.py";
+    mocks.commitFileChange.mockResolvedValue({
+      status: "ok",
+      data: { path: "src/main.py", kind: "modified", oldPath: null },
+    });
+    view = new EditorView({
+      parent: document.body,
+      state: EditorState.create({ doc: "first\nsecond\nthird", extensions: [blameSlot()] }),
+    });
+    await toggleAnnotations(view, path);
+    fireEvent.click(view.dom.querySelector(`.cm-vcs-blame [data-commit="${sha}"]`)!);
+    await vi.waitFor(() => expect(mocks.openDiff).toHaveBeenCalled());
+    expect(mocks.action).toHaveBeenCalledWith("vcs.showCommit", { id: sha, path, file: path });
+    expect(mocks.openDiff).toHaveBeenCalledWith(
+      expect.objectContaining({ path, right: expect.objectContaining({ type: "rev", rev: sha }) }),
+      { preview: false },
+    );
+  });
+
   it.each([
     [undefined, "/repo/src/main.py"],
     ["/repo/src/original.py", "/repo/src/original.py"],

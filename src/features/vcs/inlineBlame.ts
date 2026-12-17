@@ -12,11 +12,10 @@ import type { BlameLine } from "@/bindings";
 import { HEAVY_LIMIT, onEditorEvent, shownAgain, type EditorDocContext } from "@/editor/api";
 import { CoalescedRefresh } from "@/editor/coalescedRefresh";
 import { foldChipWidth } from "@/editor/core/cm/folding";
-import { executeAction } from "@/platform/actions";
 import { tx, useI18n } from "@/platform/i18n";
 import { call, commands, isTauri } from "@/platform/ipc";
 import { onWorkflowSettingsChange, workflowSettings } from "@/platform/workflowSettings";
-import { isUncommitted } from "./blame";
+import { isUncommitted, openBlamedCommit } from "./blame";
 import { committedPath } from "./changes";
 import { logOf, repoOf, statusOf, useVcs, vcsKindOf } from "./store";
 
@@ -257,12 +256,7 @@ class BlameWidget extends WidgetType {
       // The inner box is the visible, pointer-hit region; the anchor is zero-width.
       inner.setAttribute("role", "button");
       inner.tabIndex = 0;
-      const open = () =>
-        void executeAction("vcs.showCommit", {
-          id: this.line.commit,
-          path: this.path,
-          file: this.line.originPath ?? this.path,
-        });
+      const open = () => openBlamedCommit(this.path, this.line);
       inner.addEventListener("mousedown", (e) => e.preventDefault());
       inner.addEventListener("click", open);
       inner.addEventListener("keydown", (e) => {
