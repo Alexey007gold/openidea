@@ -604,6 +604,14 @@ function highlightSameCommit(view: EditorView, commit: string | null) {
   }
 }
 
+export function openBlamedCommit(path: string, l: BlameLine) {
+  const origin = l.originPath ?? path;
+  void executeAction("vcs.showCommit", { id: l.commit, path, file: origin });
+  void import("./annotateRevision").then((m) =>
+    m.showRevisionDiff(origin, l.commit, l.originLine, { pathAtCommit: vcsKindOf(repoOf(path)) === "git" }),
+  );
+}
+
 class BlameInteraction implements PluginValue {
   private readonly onScroll = () => {
     highlightSameCommit(this.view, null);
@@ -659,8 +667,7 @@ function blameExtension(lines: BlameLine[], source: BlameSource): Extension {
           click(view, block) {
             closeBlamePopup(view);
             const l = lineAt(view, block.from);
-            if (l && !isUncommitted(l))
-              void executeAction("vcs.showCommit", { id: l.commit, path, file: l.originPath ?? path });
+            if (l && !isUncommitted(l)) openBlamedCommit(path, l);
             return true;
           },
           contextmenu(view, block, event) {
