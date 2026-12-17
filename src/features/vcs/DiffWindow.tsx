@@ -5,7 +5,7 @@
 import clsx from "clsx";
 import { create } from "zustand";
 import { flushSync } from "react-dom";
-import { registerAction, registerActions } from "@/platform/actions";
+import { executeAction, registerAction, registerActions } from "@/platform/actions";
 import { emitTo } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { activateEmbeddedDocuments } from "@/editor/core/embeddedDocuments";
@@ -47,6 +47,8 @@ const DiffEditor = lazyComponent(() => import("./DiffEditor").then((m) => m.Diff
 const OPEN_SOURCE = "openidea://diff/open-source";
 /** Opens a diff in an editor tab of the project window (IDEA's "Show Diff in Editor Tab"). */
 const OPEN_DIFF = "openidea://diff/open-diff";
+/** Selects a commit in the project window's Git log without raising that window. */
+const SHOW_COMMIT = "openidea://diff/show-commit";
 const LAUNCH_EVENT = "openidea://launch";
 
 const useDiff = create<{
@@ -89,6 +91,10 @@ function showCaption(caption: string) {
 /** Hands `path` to the project window's editor, which owns the project's documents and tabs. */
 export function openSource(parent: string, path: string, options?: OpenOptions) {
   return emitTo(parent, OPEN_SOURCE, { path, options });
+}
+
+export function showCommitInProject(parent: string, commit: { id: string; path: string; file: string }) {
+  return emitTo(parent, SHOW_COMMIT, commit);
 }
 
 /** Loads the diff of this window's launch and hands its editor commands to the project window. */
@@ -340,6 +346,11 @@ export function installDiffEditorHost(): () => void {
           .openFile(payload.path, payload.options)
           .then(() => native.setFocus());
       }
+    })
+    .then(keep);
+  void native
+    .listen<{ id: string; path: string; file: string }>(SHOW_COMMIT, ({ payload }) => {
+      if (projectFolder(useProject.getState().project, payload.path)) void executeAction("vcs.showCommit", payload);
     })
     .then(keep);
   void native

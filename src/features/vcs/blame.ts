@@ -5,6 +5,7 @@ import { EditorView, GutterMarker, ViewPlugin, gutter, type PluginValue, type Vi
 import { create } from "zustand";
 import type { BlameLine } from "@/bindings";
 import { executeAction } from "@/platform/actions";
+import { auxiliaryWindow } from "@/platform/auxWindow";
 import { tx } from "@/platform/i18n";
 import { call, commands } from "@/platform/ipc";
 import { onWorkflowSettingsChange, workflowSettings } from "@/platform/workflowSettings";
@@ -606,7 +607,10 @@ function highlightSameCommit(view: EditorView, commit: string | null) {
 
 export function openBlamedCommit(path: string, l: BlameLine) {
   const origin = l.originPath ?? path;
-  void executeAction("vcs.showCommit", { id: l.commit, path, file: origin });
+  const commit = { id: l.commit, path, file: origin };
+  const aux = auxiliaryWindow();
+  if (aux?.kind === "diff") void import("./DiffWindow").then((m) => m.showCommitInProject(aux.parent, commit));
+  else void executeAction("vcs.showCommit", commit);
   void import("./annotateRevision").then((m) =>
     m.showRevisionDiff(origin, l.commit, l.originLine, { pathAtCommit: vcsKindOf(repoOf(path)) === "git" }),
   );

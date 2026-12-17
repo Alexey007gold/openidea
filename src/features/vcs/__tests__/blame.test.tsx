@@ -30,11 +30,18 @@ const mocks = vi.hoisted(() => ({
   openDiff: vi.fn(),
   menu: vi.fn(),
   settingsSet: vi.fn(),
+  forward: vi.fn(),
+  aux: { current: null as { kind: string; parent: string } | null },
 }));
 vi.mock("@/workbench/contributions", async (original) => ({
   ...(await original<typeof import("@/workbench/contributions")>()),
   notifications: () => ({ notify: mocks.notify, expire: vi.fn() }),
 }));
+vi.mock("@/platform/auxWindow", async (original) => ({
+  ...(await original<typeof import("@/platform/auxWindow")>()),
+  auxiliaryWindow: () => mocks.aux.current,
+}));
+vi.mock("../DiffWindow", () => ({ showCommitInProject: mocks.forward }));
 vi.mock("@/platform/actions", async (original) => ({
   ...(await original<typeof import("@/platform/actions")>()),
   executeAction: mocks.action,
@@ -86,6 +93,7 @@ let view: EditorView | undefined;
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
+  mocks.aux.current = null;
   useI18n.setState({ locale: "en", texts: {} });
   useProject.setState({ settings: {} });
   useVcs.setState({ available: true, root: "/repo", repo: "/repo", roots: ["/repo"], kinds: {} });
@@ -333,6 +341,24 @@ describe("git blame gutter and commit popup", () => {
       expect.objectContaining({ path, right: expect.objectContaining({ type: "rev", rev: sha }) }),
       { preview: false },
     );
+  });
+
+  it("shows the diff in a diff window and selects the commit in its project window's log", async () => {
+    const path = "/repo/src/main.py";
+    mocks.aux.current = { kind: "diff", parent: "main" };
+    mocks.commitFileChange.mockResolvedValue({
+      status: "ok",
+      data: { path: "src/main.py", kind: "modified", oldPath: null },
+    });
+    view = new EditorView({
+      parent: document.body,
+      state: EditorState.create({ doc: "first\nsecond\nthird", extensions: [blameSlot()] }),
+    });
+    await toggleAnnotations(view, path);
+    fireEvent.click(view.dom.querySelector(`.cm-vcs-blame [data-commit="${sha}"]`)!);
+    await vi.waitFor(() => expect(mocks.openDiff).toHaveBeenCalled());
+    expect(mocks.forward).toHaveBeenCalledWith("main", { id: sha, path, file: path });
+    expect(mocks.action).not.toHaveBeenCalled();
   });
 
   it.each([
