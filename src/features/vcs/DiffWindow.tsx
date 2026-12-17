@@ -416,6 +416,7 @@ async function toDiffLaunch(data: DiffData): Promise<DiffLaunch> {
     lineSide: data.lineSide,
     col: data.col,
     chain,
+    owner: data.owner,
   };
 }
 

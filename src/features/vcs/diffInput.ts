@@ -102,6 +102,8 @@ export interface DiffData {
   annotateLeft?: boolean;
   /** Show the sides this way at first instead of the saved mode, which it leaves unchanged. */
   mode?: "split" | "unified";
+  /** The changes browser the diff comes from; its diffs share one diff window (IDEA's PreviewDiffVirtualFile). */
+  owner?: string;
   /** The user picked both sides (Compare Files, with Clipboard, blank diff): they can be swapped. */
   swappable?: boolean;
 }
@@ -398,10 +400,13 @@ export function targetsDiffData(tree: readonly ChangeNode[], targets: readonly (
 export function changeTreeDiffData(roots: readonly ChangeNode[], node: ChangeNode): DiffData {
   const all = changeFileNodes(roots);
   const nodes = all.includes(node) ? all : [node];
-  return withChain(
-    nodes.map((n) => taggedDiff(roots, n)),
-    nodes.indexOf(node),
-  );
+  return {
+    ...withChain(
+      nodes.map((n) => taggedDiff(roots, n)),
+      nodes.indexOf(node),
+    ),
+    owner: "commit",
+  };
 }
 
 /** A changes-tree file's diff, tagged with the group it is listed under. */

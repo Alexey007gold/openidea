@@ -206,6 +206,8 @@ pub struct DiffLaunch {
     pub col: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chain: Option<Vec<DiffLaunch>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -2987,7 +2989,10 @@ pub fn open_comparison_window(
 fn diff_window_id(diff: &DiffLaunch) -> u64 {
     use std::hash::{DefaultHasher, Hash, Hasher};
     let mut hasher = DefaultHasher::new();
-    (&diff.path, &diff.left, &diff.middle, &diff.right).hash(&mut hasher);
+    match &diff.owner {
+        Some(owner) => owner.hash(&mut hasher),
+        None => (&diff.path, &diff.left, &diff.middle, &diff.right).hash(&mut hasher),
+    }
     hasher.finish()
 }
 
@@ -3955,6 +3960,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn diffs_of_one_owner_share_a_window() {
+        let diff = |path: &str, owner: Option<&str>| DiffLaunch {
+            path: path.into(),
+            left: DiffSide::Rev { rev: "HEAD".into(), path: None, label: None },
+            middle: None,
+            right: DiffSide::Worktree { label: None, label_detail: None },
+            line: None,
+            line_side: None,
+            col: None,
+            chain: None,
+            owner: owner.map(String::from),
+        };
+        assert_eq!(diff_window_id(&diff("/p/a.txt", Some("log"))), diff_window_id(&diff("/p/b.txt", Some("log"))));
+        assert_ne!(diff_window_id(&diff("/p/a.txt", Some("log"))), diff_window_id(&diff("/p/a.txt", Some("commit"))));
+        assert_ne!(diff_window_id(&diff("/p/a.txt", None)), diff_window_id(&diff("/p/b.txt", None)));
+    }
+
+    #[test]
     fn diff_window_identity_keeps_revisions_distinct_and_ignores_reveal_line() {
         let mut diff = DiffLaunch {
             path: "/p/a.txt".into(),
@@ -3965,6 +3988,7 @@ mod tests {
             line_side: None,
             col: None,
             chain: None,
+            owner: None,
         };
         let id = diff_window_id(&diff);
         diff.line = Some(12);
