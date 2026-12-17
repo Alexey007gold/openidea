@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FileStatus } from "@/bindings";
 import { buildChangeTree, changeFileNodes } from "../changes";
+import { changesDiffData, type LogChange } from "../logChanges";
 import {
   chainNeighbour,
   changeNodeDiffData,
@@ -33,6 +34,13 @@ describe("diff chain", () => {
   });
 });
 
+describe("the Git log's diff", () => {
+  it("is owned by the log, so its files share one diff window", () => {
+    const change = { diff: diff("/r/a") } as LogChange;
+    expect(changesDiffData([change], [change])?.owner).toBe("git-log");
+  });
+});
+
 describe("the changes tree's diff chain", () => {
   const fs = (rel: string, staged: FileStatus["staged"], unstaged: FileStatus["unstaged"]): FileStatus => ({
     path: `/r/${rel}`,
@@ -51,6 +59,13 @@ describe("the changes tree's diff chain", () => {
     expect(chainNeighbour(data, 1)).toMatchObject({ path: "/r/new.ts" });
     // Show Diff keeps to the file's group.
     expect(chainNeighbour(changeNodeDiffData(tree, last), 1)).toBeNull();
+  });
+
+  it("shares one diff window between the Commit window's previews, but not its Show Diff", () => {
+    const tree = buildChangeTree(status, "/r", false);
+    const node = changeFileNodes(tree)[0]!;
+    expect(changeTreeDiffData(tree, node).owner).toBe("commit");
+    expect(changeNodeDiffData(tree, node).owner).toBeUndefined();
   });
 
   it("walks every staging group in tree order", () => {

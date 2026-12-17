@@ -297,10 +297,13 @@ export function changesDiffData(
   const first = changes[0];
   if (!first || (first.mergeParents?.length === 2 && first.after)) return null;
   const chain = chainChanges.includes(first) ? chainChanges : [...changes];
-  return withChain(
-    chain.map((c) => c.diff),
-    Math.max(0, chain.indexOf(first)),
-  );
+  return {
+    ...withChain(
+      chain.map((c) => c.diff),
+      Math.max(0, chain.indexOf(first)),
+    ),
+    owner: "git-log",
+  };
 }
 
 /**

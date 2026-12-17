@@ -10090,6 +10090,7 @@ export type DiffLaunch_Deserialize = {
 	lineSide?: DiffLineSide | null,
 	col?: number | null,
 	chain?: DiffLaunch_Deserialize[] | null,
+	owner?: string | null,
 };
 
 /**  The diff a diff window shows (IDEA's "Show Diff in New Window"), from the UI's `DiffData`. */
@@ -10104,6 +10105,7 @@ export type DiffLaunch_Serialize = {
 	lineSide?: DiffLineSide | null,
 	col?: number | null,
 	chain?: DiffLaunch_Serialize[] | null,
+	owner?: string | null,
 };
 
 export type DiffLineSide = "left" | "middle" | "right";
