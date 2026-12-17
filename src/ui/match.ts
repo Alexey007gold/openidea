@@ -59,6 +59,35 @@ function subsequence(t: string, q: string): number[] | null {
   return qi === q.length ? out : null;
 }
 
+export function matchScore(text: string, query: string, indices: readonly number[]): number {
+  if (indices.length === 0) return 0;
+  const matched = new Set(indices);
+  const first = indices[0]!;
+  const last = indices[indices.length - 1]!;
+  let score = 0;
+  indices.forEach((i, k) => {
+    const afterGap = k > 0 && i !== indices[k - 1]! + 1;
+    const humpStart = isWordStart(text, i);
+    const q = query[k]!;
+    const upper = q !== q.toLowerCase();
+    if (afterGap && humpStart && !upper) score -= 10;
+    else if (text[i] === q) score += upper ? 50 : i === 0 ? 150 : humpStart ? 1 : 0;
+    else if (humpStart) score -= 1;
+  });
+  let skippedWords = 0;
+  for (let i = first + 1; i < last; i++) if (!matched.has(i) && isWordStart(text, i)) skippedWords++;
+  const wordStart = first === 0 || (isWordStart(text, first) && !isWordStart(text, first - 1));
+  return (
+    (wordStart ? 1000 : 0) +
+    score -
+    indexRuns(indices).length -
+    skippedWords * 10 +
+    2 +
+    (first === 0 ? 1 : 0) +
+    (last === text.length - 1 ? 1 : 0)
+  );
+}
+
 /** Groups sorted indices into `[start, end)` runs. */
 export function indexRuns(indices: readonly number[]): Array<[number, number]> {
   const runs: Array<[number, number]> = [];

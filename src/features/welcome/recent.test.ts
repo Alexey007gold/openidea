@@ -50,6 +50,24 @@ describe("filterRecent", () => {
     expect(filterRecent(projects, "zzz")).toEqual([]);
   });
 
+  it("ranks name matches by quality: prefix, then word start, then inside a word", () => {
+    const ranked = [
+      p("bad-thing", "/w/bad-thing"),
+      p("retail-ad-service", "/w/retail-ad-service"),
+      p("adapter", "/w/adapter"),
+    ];
+    expect(filterRecent(ranked, "ad").map((m) => m.project.name)).toEqual([
+      "adapter",
+      "retail-ad-service",
+      "bad-thing",
+    ]);
+  });
+
+  it("keeps recency order between equally good matches", () => {
+    const equal = [p("x-ad", "/w/x-ad"), p("y-ad", "/w/y-ad")];
+    expect(filterRecent(equal, "ad").map((m) => m.project.name)).toEqual(["x-ad", "y-ad"]);
+  });
+
   it("ignores scattered path subsequences", () => {
     expect(filterRecent([p("x", "/a/bcdefghijklmnopqrstuvwxyz/o/z")], "az")).toEqual([]);
   });
