@@ -25,7 +25,7 @@ import {
   type DevContainerOpening,
 } from "@/platform/remote";
 import { tx } from "@/platform/i18n";
-import { fuzzyMatch } from "@/ui";
+import { fuzzyMatch, matchScore } from "@/ui";
 import { maybeEditorService, notifications } from "@/workbench/contributions";
 import { confirm } from "@/workbench/messages";
 import { openRemoteProject, type ProjectWindowOverride } from "@/workbench/projectWindow";
@@ -289,7 +289,8 @@ export interface RecentMatch {
 
 /**
  * Filters by name, then by path. Name matches come first; within each group
- * the backend's recency order is kept. Empty query returns everything.
+ * the best match comes first and the backend's recency order breaks ties.
+ * Empty query returns everything.
  */
 export function filterRecent(projects: readonly RecentProject[], query: string, home?: string | null): RecentMatch[] {
   const q = query.trim();
@@ -304,26 +305,30 @@ export function filterRecent(projects: readonly RecentProject[], query: string, 
     };
   });
   if (!q) return all;
-  const byName: RecentMatch[] = [];
-  const byPath: RecentMatch[] = [];
+  const byName: Array<[RecentMatch, number]> = [];
+  const byPath: Array<[RecentMatch, number]> = [];
   const byKind: RecentMatch[] = [];
   const qLower = q.toLowerCase();
   for (const m of all) {
     const name = fuzzyMatch(m.project.name, q);
     if (name) {
-      byName.push({ ...m, nameMatch: name });
+      byName.push([{ ...m, nameMatch: name }, matchScore(m.project.name, q, name)]);
       continue;
     }
     const path = fuzzyMatch(m.displayPath, q);
     if (path && isCompactMatch(path)) {
-      byPath.push({ ...m, pathMatch: path });
+      byPath.push([{ ...m, pathMatch: path }, matchScore(m.displayPath, q, path)]);
       continue;
     }
     if (m.remote && m.remote.kindLabel.toLowerCase().includes(qLower)) {
       byKind.push(m);
     }
   }
-  return [...byName, ...byPath, ...byKind];
+  return [...bestFirst(byName), ...bestFirst(byPath), ...byKind];
+}
+
+function bestFirst(scored: Array<[RecentMatch, number]>): RecentMatch[] {
+  return scored.sort((a, b) => b[1] - a[1]).map(([m]) => m);
 }
 
 /** Rejects very scattered subsequence matches over long paths (noise). */

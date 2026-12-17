@@ -47,6 +47,7 @@ export {
   createFuzzyMatcher,
   fuzzyMatch,
   fuzzyMatchHit,
+  matchScore,
   wordMatch,
   type FuzzyHit,
 } from "./match";
