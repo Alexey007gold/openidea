@@ -61,6 +61,7 @@ import type { HierarchyDirection } from "@/bindings";
 import styles from "./HierarchyView.module.css";
 import { tx, useTx } from "@/platform/i18n";
 import { formatBinding, hostBinding, shortcutLabel } from "@/platform/keymap";
+import { useFileColors } from "@/workbench/fileColors";
 
 type Node = { kind: "root"; id: string } | { kind: "item"; id: string; node: HierarchyNode };
 
@@ -301,6 +302,7 @@ export function HierarchyView() {
   const { mode, direction, root, children, failed, notes, presence, loading, expanded, expandingAll, generation } =
     useHierarchy();
   const projectRoot = useProject((s) => s.project?.root ?? "");
+  const fileColors = useFileColors("navigation");
   const scopeCtx = useScopeContext();
   // Subscribe to attached project roots so scope filtering updates if they finish loading later.
   const attachedRoots = useProjectRoots((s) => s.attached);
@@ -468,6 +470,7 @@ export function HierarchyView() {
       )}
       <div className={styles.body}>
         <Tree<Node>
+          rowTint={(n) => fileColors?.(n.kind === "root" ? root.path : n.node.item.path)}
           key={generation}
           aria-label={mode === "call" ? "Call hierarchy" : mode === "method" ? "Method hierarchy" : "Type hierarchy"}
           horizontalScroll

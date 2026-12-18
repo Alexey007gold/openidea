@@ -53,6 +53,7 @@ import {
 } from "./usagesPopupSize";
 import styles from "./UsagesPopup.module.css";
 import { tx } from "@/platform/i18n";
+import { useFileColors } from "@/workbench/fileColors";
 
 import {
   UsageAccessFilter,
@@ -151,6 +152,7 @@ const ROW = 24;
 
 function UsagesPopupInner() {
   const { anchor, symbol, groups, note, loading, scope } = useUsagesPopup();
+  const fileColors = useFileColors("navigation");
   const preview = useUsagesPopupPreview((s) => s.preview);
   const rowHeight = useRowHeight(ROW);
   const all = useMemo<Usage[]>(() => groups.flatMap((g) => g.usages), [groups]);
@@ -737,6 +739,7 @@ function UsagesPopupInner() {
             >
               <List
                 items={items}
+                rowTint={(u) => fileColors?.(u.path)}
                 getKey={(u) =>
                   `${u.path}:${u.line}:${u.col}:${u.sourceLocation?.range.end.line ?? u.line}:${u.sourceLocation?.range.end.col ?? u.endCol}`
                 }

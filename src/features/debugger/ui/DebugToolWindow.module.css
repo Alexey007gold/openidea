@@ -158,6 +158,9 @@
   color: var(--fg);
   white-space: nowrap;
 }
+.frameTinted {
+  background: color-mix(in srgb, var(--row-tint) var(--file-tint-strength, 14%), transparent);
+}
 .frame:hover {
   background: var(--bg-tree-hover);
 }

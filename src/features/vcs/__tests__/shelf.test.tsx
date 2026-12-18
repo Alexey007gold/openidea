@@ -381,6 +381,33 @@ describe("shelf scope and diffs", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Copy as Patch to Clipboard" }));
     expect(mocks.execute).toHaveBeenCalledWith("vcs.shelf.copyPatch", { id: "work", path: "a.txt" });
   });
+  it("tints shelved test files in the shelf and in the Unshelve dialog", async () => {
+    const previous = useProject.getState().project;
+    useProject.setState({ project: { name: "repo", root: "/repo", settings: {} } as never });
+    const shelved = { ...entry, files: [{ path: "a.test.ts", kind: "modified" as const, oldPath: null }] };
+    useShelf.setState({ shelves: [shelved], diffs: {} });
+    mocks.ipc.mockReset().mockResolvedValueOnce([shelved]).mockResolvedValue([]);
+    const tints = () =>
+      screen
+        .getAllByText("a.test.ts")
+        .map((name) => name.closest<HTMLElement>('[role="treeitem"]')!.style.getPropertyValue("--row-tint"));
+    try {
+      render(
+        <>
+          <ShelfPanel />
+          <VcsDialogHost />
+        </>,
+      );
+      await screen.findByText("a.test.ts");
+      expect(tints()).toEqual(["var(--file-color-green)"]);
+      act(() => unshelve(shelved));
+      expect(tints()).toEqual(["var(--file-color-green)", "var(--file-color-green)"]);
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    } finally {
+      useProject.setState({ project: previous });
+    }
+  });
+
   it("starts expanded and keeps collapsed shelves when the tab is remounted", async () => {
     const view = render(<ShelfPanel />);
     expect(await screen.findByText("a.txt")).toBeTruthy();

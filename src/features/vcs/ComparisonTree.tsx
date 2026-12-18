@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { HighlightedText, Icon, Tree, lazyComponent, showContextMenu, type MenuItem, type TreeHandle } from "@/ui";
 import { ChangedFileIcon } from "@/ui/ChangedFileIcon";
+import { useFileColors } from "@/workbench/fileColors";
 import { diffInput, openVcsDiff, withChain, type DiffData } from "./diffInput";
 import { useDiffSource } from "./diffSource";
 import { dirKeys, type FileTreeNode } from "./fileTree";
@@ -99,6 +100,7 @@ export function ComparisonTree<F>({
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState<ReadonlySet<string> | null>(null);
   const [reveal, setReveal] = useState<{ key: string } | null>(null);
+  const fileColors = useFileColors("navigation");
   const root = useRef<HTMLDivElement>(null);
   const treeRef = useRef<TreeHandle>(null);
   // The tree already selected this row: revealing it would scroll it to the center, and
@@ -147,6 +149,10 @@ export function ComparisonTree<F>({
   return (
     <div ref={root} className={`${styles.comparison} ${input ? styles.comparisonWithDiff : ""}`}>
       <Tree<FileTreeNode<F>>
+        rowTint={(n) => {
+          const path = n.file && diffFor(n.file)?.path;
+          return path ? fileColors?.(path) : undefined;
+        }}
         handleRef={treeRef}
         roots={tree}
         getKey={(n) => n.key}

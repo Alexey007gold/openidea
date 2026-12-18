@@ -10,6 +10,7 @@ import { activate as vcs } from "./features/vcs";
 import { activateDiffWindow, DiffWindow } from "./features/vcs/DiffWindow";
 import { activate as vim } from "./features/vim";
 import { installKeyboardDispatcher } from "./platform/keymap";
+import { initProjectRoots } from "./platform/projectRoots";
 import { activateList } from "./windowBoot";
 
 /**
@@ -21,6 +22,7 @@ export function bootDiffWindow(parent: string): ComponentType {
     ["locale", installLocaleSync],
     ["settings", trackRuntimeSettings],
     ["vim", vim],
+    ["projectRoots", initProjectRoots],
     ["menu", installMenuBridge],
     ["touchBar", installTouchBar],
     ["lsp", activateDiffLsp],

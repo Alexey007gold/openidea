@@ -880,6 +880,28 @@ describe("Compare Previous / Next File buttons (#2492)", () => {
     expect(screen.queryByRole("dialog", { name: "Changed files" })).toBeNull();
   });
 
+  it("tints test files in the files popup like the Commit tree", async () => {
+    const previous = useProject.getState().project;
+    useVcs.setState({ root: "/p", roots: ["/p"] });
+    useProject.setState({ project: { name: "p", root: "/p", settings: {} } as never });
+    const items: DiffData[] = ["/p/a.ts", "/p/a.test.ts"].map((path) => ({
+      path,
+      left: { type: "rev", rev: "HEAD" },
+      right: { type: "rev", rev: "abc123" },
+    }));
+    const mounted = render(<DiffEditor input={diffInput(withChain(items, 0))} />);
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Go to Changed File" }));
+      const popup = await screen.findByRole("dialog", { name: "Changed files" });
+      const row = (name: RegExp) => within(popup).getByRole("treeitem", { name });
+      expect(row(/a\.test\.ts/).style.getPropertyValue("--row-tint")).toBe("var(--file-color-green)");
+      expect(row(/a\.ts/).style.getPropertyValue("--row-tint")).toBe("");
+    } finally {
+      mounted.unmount();
+      useProject.setState({ project: previous });
+    }
+  });
+
   it("groups the files popup like the Commit tree: Staged / Unstaged, then repository and directory", async () => {
     const status: FileStatus[] = [
       {

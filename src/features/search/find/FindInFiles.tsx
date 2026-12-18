@@ -44,6 +44,7 @@ import {
 } from "@/ui";
 import { useRowHeight } from "@/ui/density";
 import { maybeEditorService, notifications } from "@/workbench/contributions";
+import { useFileColors } from "@/workbench/fileColors";
 import { basename, dirname, openLocation } from "../common/open";
 import { CodePreview, MatchText, ReplaceDiffPreview } from "./parts";
 import { useEnclosingFunction } from "./enclosing";
@@ -153,6 +154,7 @@ function FindInFilesDialog() {
   const rowHeight = useRowHeight(phone ? 32 : ROW);
   const txt = useTxTemplate();
   const project = useProject((p) => p.project);
+  const fileColors = useFileColors("navigation");
   const root = project?.workspace?.projects[0] ?? (project?.workspace ? null : (project?.root ?? null));
   const workspace = useProject((p) => !!p.project?.workspace);
   const editors = useEditorRegistry((r) => r.editors);
@@ -671,6 +673,7 @@ function FindInFilesDialog() {
       <List<MatchRow>
         items={rows}
         getKey={(r, i) => `${r.key}:${i}`}
+        rowTint={(r) => fileColors?.(r.path)}
         activeIndex={active}
         isSelected={(r) => isRowSelected(sel, r.key)}
         onActivate={(r, i, e) => {

@@ -71,6 +71,7 @@ import shelfStyles from "./Shelf.module.css";
 import { tx } from "@/platform/i18n";
 import { useShelf, ShelfTarget, shelfTarget } from "./shelfState";
 import { loadShelves } from "./shelfLoading";
+import { useFileColors } from "@/workbench/fileColors";
 
 const DiffEditor = lazyComponent(() => import("./DiffEditor").then((m) => m.DiffEditor));
 
@@ -187,6 +188,7 @@ export function ChangeChecklist<F>({
   files,
   keyOf,
   relPath,
+  pathOf,
   colorOf,
   detailOf,
   rootName,
@@ -200,6 +202,7 @@ export function ChangeChecklist<F>({
   files: readonly F[];
   keyOf: (f: F) => string;
   relPath: (f: F) => string;
+  pathOf: (f: F) => string;
   colorOf: (f: F) => string | undefined;
   /** Muted text after a file name, e.g. its change kind. */
   detailOf?: (f: F) => string;
@@ -218,6 +221,7 @@ export function ChangeChecklist<F>({
   const [expanded, setExpanded] = useState<ReadonlySet<string> | null>(null);
   const [rows, setRows] = useState<ReadonlySet<string>>(new Set());
   const content = useRef<HTMLDivElement>(null);
+  const fileColors = useFileColors("navigation");
   const showDiff =
     diffOf &&
     ((file: F) => {
@@ -280,6 +284,7 @@ export function ChangeChecklist<F>({
       }}
     >
       <Tree<FileTreeNode<F>>
+        rowTint={(n) => (n.file ? fileColors?.(pathOf(n.file)) : undefined)}
         roots={tree}
         getKey={(n) => n.key}
         getLabel={(n) => n.name}
@@ -349,6 +354,7 @@ export function FileChecklist({
       files={files}
       keyOf={(f) => f.path}
       relPath={(f) => relTo(root, stripSlash(f.path))}
+      pathOf={(f) => f.path}
       colorOf={(f) => KIND_COLOR[effectiveKind(f) ?? "modified"]}
       rootName={baseName(root)}
       selected={selected}
@@ -538,6 +544,7 @@ function UnshelveDialog({ entry, path, onClose }: { entry: ShelvedChangeList; pa
         files={files}
         keyOf={(f) => f.path}
         relPath={(f) => f.path}
+        pathOf={(f) => repositoryPath(root, f.path)}
         colorOf={(f) => KIND_COLOR[f.kind === "untracked" ? "added" : f.kind]}
         detailOf={(f) => tx(KIND_LABEL[f.kind === "untracked" ? "added" : f.kind])}
         filePath={(f) => (f.kind === "deleted" ? null : shelvedFilePath(entry, f.path))}
@@ -770,8 +777,14 @@ function ShelfTree({
   grouped: boolean;
 }) {
   const selected = useMemo(() => new Set(selectedKey ? [selectedKey] : []), [selectedKey]);
+  const fileColors = useFileColors("navigation");
+  const root = useVcs((s) => s.root);
   return (
     <Tree<ShelfNode>
+      rowTint={(n) => {
+        const base = n.file && (shelfPathBase(n.entry) ?? root);
+        return n.file && base ? fileColors?.(repositoryPath(base, n.file.path)) : undefined;
+      }}
       roots={nodes}
       getKey={(n) => n.key}
       getLabel={(n) => (n.file ? baseName(n.file.path) : n.directory ? (n.label ?? "") : n.entry.name)}

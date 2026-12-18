@@ -65,6 +65,7 @@ import { useStagingArea } from "./staging";
 import { currentRepoRoot, refreshNow, repoOf, statusOf, useVcs } from "./store";
 import styles from "./common.module.css";
 import { tx, useTx } from "@/platform/i18n";
+import { useFileColors } from "@/workbench/fileColors";
 import previewStyles from "./ApplyPatch.module.css";
 import type { PatchDiffRequest } from "./patchDiff";
 import { useDiffSource } from "./diffSource";
@@ -784,6 +785,7 @@ function OverwriteExistingFilesDialog({
         files={files}
         keyOf={(file) => file.path}
         relPath={shownPath}
+        pathOf={(file) => targetPath(file) ?? file.path}
         filePath={targetPath}
         colorOf={() => KIND_COLOR.added}
         rootName={rootName}
@@ -843,6 +845,7 @@ function ApplyPatchDialog({
   onClose: () => void;
 }) {
   const t = useTx();
+  const fileColors = useFileColors("navigation");
   const source = sourcePath ? baseName(sourcePath) : t("Clipboard");
   const [initialRepo] = useState(currentRepoRoot);
   const root = useVcs((s) => s.root);
@@ -1362,6 +1365,10 @@ function ApplyPatchDialog({
             </div>
           ) : (
             <Tree<PatchNode>
+              rowTint={(node) => {
+                const target = node.file && placements.get(node.file.path)?.target;
+                return target ? fileColors?.(target) : undefined;
+              }}
               roots={nodes}
               getKey={nodeKey}
               getLabel={(node) => (node.file ? (placements.get(node.file.path)?.target ?? node.file.path) : node.name)}

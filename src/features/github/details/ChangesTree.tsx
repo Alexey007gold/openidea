@@ -19,6 +19,7 @@ import { basename } from "@/platform/project";
 import { Icon, Tree, showContextMenu, T, type MenuItem, type TreeHandle } from "@/ui";
 import { ChangedFileIcon } from "@/ui/ChangedFileIcon";
 import { editorService } from "@/workbench/contributions";
+import { useFileColors } from "@/workbench/fileColors";
 import type { GHCommitFile, GHPullRequestFileViewedState, GHPullRequestReviewThread } from "../api/types";
 import { openPullRequestFileDiff } from "../data/local";
 import { setViewed } from "../data/operations";
@@ -56,6 +57,7 @@ export interface ChangesTreeProps {
 
 export function ChangesTree({ number, files, commitSha, viewedState, threads, checkedOut }: ChangesTreeProps) {
   const tx = useTx();
+  const fileColors = useFileColors("navigation");
   const grouped = useChangesGrouping((s) => s.byDirectory);
   const hasViewedState = commitSha === null;
   const tree = useRef<TreeHandle>(null);
@@ -173,6 +175,10 @@ export function ChangesTree({ number, files, commitSha, viewedState, threads, ch
   return (
     <div ref={content} className={styles.treePane}>
       <Tree<Node>
+        rowTint={(n) => {
+          const base = n.file && reviewRoot()?.replace(/[\\/]+$/, "");
+          return n.file && base ? fileColors?.(`${base}/${n.file.filename}`) : undefined;
+        }}
         handleRef={tree}
         roots={roots}
         getKey={(n) => n.key}

@@ -64,6 +64,7 @@ import {
 } from "./windowStore";
 import styles from "./FindToolWindow.module.css";
 import { t, tx } from "@/platform/i18n";
+import { useFileColors } from "@/workbench/fileColors";
 
 /** Preview target of a node: a match, or a file's first match. */
 function previewOf(node: Node | null): { path: string; line: number; place: ResultRange } | null {
@@ -156,6 +157,7 @@ function FindTabView({ tab }: { tab: FindTab }) {
   const findTree = useMemo(() => new FindTreeBuilder(groupByDirectory), [groupByDirectory]);
   const roots = useMemo(() => findTree.sync(tab.state.files), [findTree, tab.state.files]);
   const tree = useRef<TreeHandle>(null);
+  const fileColors = useFileColors("navigation");
   const resultsRef = useRef<HTMLDivElement>(null);
   const [leadNode, setLeadNode] = useState<Node | null>(null);
   const collapsed = useCollapsed((s) => s.byTab[tab.id]);
@@ -348,6 +350,7 @@ function FindTabView({ tab }: { tab: FindTab }) {
                 getKey={(n) => n.key}
                 getLabel={(n) => (n.kind === "dir" ? n.label : n.kind === "file" ? n.name : n.text)}
                 getChildren={(n) => (n.kind === "match" ? undefined : n.children)}
+                rowTint={(n) => (n.kind !== "dir" ? fileColors?.(n.path) : undefined)}
                 isExpandable={(n) => n.kind !== "match"}
                 isOccurrence={(n) => n.kind === "match" && groupState(nodeGroups(n)[0]!, marks) !== "excluded"}
                 expanded={expanded}

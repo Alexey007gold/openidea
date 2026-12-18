@@ -16,11 +16,12 @@ export function useFileColors(
   place: FileColorPlace | "navigation",
 ): ((path: string, dir?: boolean) => string | undefined) | null {
   const raw = useProject(rawFileColors);
+  const hasProject = useProject((s) => !!s.project);
   const ctx = useScopeContext();
   const extra = useProjectViewRoots((s) => s.roots);
   return useMemo(() => {
     const s = fileColorSettings(raw);
-    if (!s.enabled || (place !== "navigation" && !s[place]) || !s.colors.length) return null;
+    if (!s.enabled || (place === "navigation" ? !hasProject : !s[place]) || !s.colors.length) return null;
     // Scratches are neither project nor non-project files.
     const ownFolders = [...extra.values()].flatMap((r) => (r.scope === "scratches" && r.path ? [r.path] : []));
     const scope = { ...ctx, ownFolders };
@@ -30,5 +31,5 @@ export function useFileColors(
       if (!memo.has(key)) memo.set(key, fileColorOf(path, s, scope, dir));
       return memo.get(key);
     };
-  }, [raw, ctx, extra, place]);
+  }, [raw, ctx, extra, place, hasProject]);
 }

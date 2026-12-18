@@ -8,6 +8,8 @@ import { dirname } from "@/platform/project";
 import { useWorkflowSettings } from "@/platform/workflowSettings";
 import { Dialog, IconButton, Tree, fileIconName, showContextMenu } from "@/ui";
 import { useRowHeight } from "@/ui/density";
+import { useFileColors } from "@/workbench/fileColors";
+import { repositoryPath } from "./repositoryPaths";
 import { openDialog } from "./dialogs";
 import { useCommit } from "./commitStore";
 import { vcsDiffInFront } from "./diffInput";
@@ -117,6 +119,7 @@ async function stashFiles(repo: string | null, id: string, base: string | null, 
 
 export function StashChanges({ stash, dialogLifetime }: { stash: StashEntry; dialogLifetime?: AbortSignal }) {
   const rowHeight = useRowHeight(22);
+  const fileColors = useFileColors("navigation");
   const { repo, id, base, untracked } = stash;
   const target = useWorkflowSettings((settings) => settings.vcs.git.stashDiffTarget);
   const [files, setFiles] = useState<Awaited<ReturnType<typeof stashFiles>>>();
@@ -262,6 +265,7 @@ export function StashChanges({ stash, dialogLifetime }: { stash: StashEntry; dia
         />
       </div>
       <Tree<StashFileNode>
+        rowTint={(n) => (n.file ? fileColors?.(repositoryPath(repo ?? root, n.file.path)) : undefined)}
         roots={roots}
         getKey={(n) => n.key}
         getLabel={(n) => (n.key === "untracked" ? tx("Untracked Files") : n.name)}

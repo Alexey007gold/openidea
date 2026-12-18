@@ -37,13 +37,7 @@ import { resolveMonoFont } from "@/platform/fonts";
 import { basename, dirname, useProject } from "@/platform/project";
 import { useProjectPresentation } from "@/platform/projectPresentation";
 import { useRemote } from "@/platform/remote";
-import {
-  isTestFile,
-  useDetectedRoots,
-  useEffectiveRoots,
-  useProjectRoots,
-  type AttachedProject,
-} from "@/platform/projectRoots";
+import { useDetectedRoots, useEffectiveRoots, useProjectRoots, type AttachedProject } from "@/platform/projectRoots";
 import {
   Button,
   CHANGES_DRAG,
@@ -178,6 +172,7 @@ import {
 import { KIND_COLOR, KIND_LABEL, effectiveKind, fileCount, stripSlash } from "./model";
 import { call, commands } from "@/platform/ipc";
 import type { FileStatus } from "@/bindings";
+import { useFileColors } from "@/workbench/fileColors";
 import { OperationBanner } from "./operations";
 import { UnavailableReposBanner } from "./UnavailableReposBanner";
 import { StatusErrorBanner } from "./StatusErrorBanner";
@@ -1068,6 +1063,7 @@ function ChangesTreeContent({ mode, amended, runner, storageKey }: ChangesTreePr
   useEffect(() => {
     saveCollapsed(storageKey, collapsed);
   }, [collapsed, storageKey]);
+  const fileColors = useFileColors("navigation");
   const projectRoots = useEffectiveRoots();
   const changeModules = useChangeModules();
   const detectedRoots = useDetectedRoots();
@@ -1473,9 +1469,7 @@ function ChangesTreeContent({ mode, amended, runner, storageKey }: ChangesTreePr
           getLabel={nodeText}
           getDirectory={(n) => (n.path && n.type !== "group" ? (n.type === "dir" ? n.path : dirname(n.path)) : null)}
           getChildren={(n) => n.children}
-          rowClassName={(n) =>
-            n.type !== "group" && n.path && isTestFile(n.path, projectRoots) ? styles.testFile : undefined
-          }
+          rowTint={(n) => (n.type !== "group" && n.path ? fileColors?.(n.path, n.type === "dir") : undefined)}
           isExpandable={(n) => n.type !== "file" && (n.group !== "amend" || !!n.children?.length)}
           expanded={expanded}
           onExpandedChange={(_next, node, open) =>

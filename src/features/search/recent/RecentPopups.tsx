@@ -67,6 +67,7 @@ import { showSearchEverywhere } from "../everywhere/store";
 import { cycleSwitcher, hideRecentPopup, showRecentPopup, useRecentPopup } from "./store";
 import styles from "./RecentPopups.module.css";
 import { tx } from "@/platform/i18n";
+import { useFileColors } from "@/workbench/fileColors";
 
 /** Whether Delete in `target` (a filter field) has text to delete: a selection or text after the caret. */
 function textAfterCaret(target: EventTarget): boolean {
@@ -138,6 +139,7 @@ function rememberFilesSize(size: { w: number; h: number }) {
 
 function RecentFilesDialog() {
   const editedOnly = useRecentPopup((s) => s.editedOnly);
+  const fileColors = useFileColors("navigation");
   const switcher = useRecentPopup((s) => s.switcher);
   const step = useRecentPopup((s) => s.step);
   const edited = useTracking((s) => s.edited);
@@ -470,6 +472,7 @@ function RecentFilesDialog() {
         <div className={styles.files}>
           <List
             items={files}
+            rowTint={(f) => (f.editor ? undefined : fileColors?.(f.path))}
             getKey={(f) => f.path}
             activeIndex={effectiveColumn === "files" ? fIndex : -1}
             onActiveChange={switcher ? (i) => selectFile(i) : undefined}
@@ -656,6 +659,7 @@ function SnippetCode({
 function RecentLocationsDialog() {
   useLibrarySourceOrigins((s) => s.version);
   const changedOnly = useRecentPopup((s) => s.changedOnly);
+  const fileColors = useFileColors("navigation");
   const recorded = useTracking((s) => s.locations);
   const dismissed = useTracking((s) => s.dismissed);
   const root = useProject((s) => s.project?.root ?? null);
@@ -748,6 +752,7 @@ function RecentLocationsDialog() {
         <List
           key={rowHeight}
           items={items}
+          rowTint={(l) => fileColors?.(l.path)}
           getKey={(l) => `${l.path}:${l.line}:${l.time}`}
           activeIndex={active}
           onActiveChange={setIndex}

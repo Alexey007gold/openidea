@@ -27,6 +27,7 @@ import {
   showContextMenu,
   type MenuItem,
 } from "@/ui";
+import { useFileColors } from "@/workbench/fileColors";
 import { basename, openLocation, relPath, saveJson } from "../common/open";
 import { CodePreview } from "../find/parts";
 import {
@@ -449,6 +450,7 @@ function moveMenu(targets: ListedNode[], lists: readonly BookmarkList[]): MenuIt
 
 export function BookmarksView() {
   const t = useT();
+  const fileColors = useFileColors("navigation");
   const tx = useTx();
   const items = useBookmarks((s) => s.items);
   const paths = useBookmarks((s) => s.paths);
@@ -566,6 +568,12 @@ export function BookmarksView() {
       >
         <SplitPanel id="bookmarks-tree" minSize={showPreviewPanel ? "20%" : undefined} className={styles.treePanel}>
           <Tree<Node>
+            rowTint={(n) => {
+              if (n.kind === "file") return fileColors?.(n.path);
+              if (n.kind === "folder") return fileColors?.(n.path, true);
+              if (n.kind !== "mark" || n.bookmark.path.startsWith("git-log:")) return undefined;
+              return fileColors?.(n.bookmark.path);
+            }}
             className={styles.tree}
             aria-label="Bookmarks"
             roots={roots}

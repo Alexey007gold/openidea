@@ -11,6 +11,7 @@ import type { FileStatus } from "@/bindings";
 import { tx } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
 import { fileIconName, Icon, IconButton, Popup, Tree, showContextMenu, type PopupAnchor, type TreeHandle } from "@/ui";
+import { useFileColors } from "@/workbench/fileColors";
 import { DEFAULT_LIST_NAME } from "./changelists";
 import { chainChangeTree, type ChainFile, type ChangeNode } from "./changes";
 import { useChangeModules } from "./changeModules";
@@ -125,6 +126,7 @@ export function DiffFilesPopup({
   const heads = useVcs((s) => s.heads);
   const modules = useChangeModules();
   const grouping = useGrouping();
+  const fileColors = useFileColors("navigation");
   const { roots, indexOf } = useMemo(
     () => chainTree(chain, root, grouping, repos, heads, modules),
     [chain, root, grouping, repos, heads, modules],
@@ -216,6 +218,7 @@ export function DiffFilesPopup({
             <Icon name={n.type === "dir" ? "folder" : fileIconName(n.label, n.path ?? null)} size={16} />
           )
         }
+        rowTint={(n) => (n.type !== "group" && n.path ? fileColors?.(n.path, n.type === "dir") : undefined)}
         getColor={(n) => (n.type === "file" && n.kind ? KIND_COLOR[n.kind] : undefined)}
         getDetail={(n) => (
           <span className={styles.filesPopupDetail}>

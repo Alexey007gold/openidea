@@ -140,6 +140,28 @@ describe("Find in Files popup", () => {
     expect(screen.queryByText("a.kt")).not.toBeInTheDocument();
   });
 
+  it("tints the rows of test files", async () => {
+    useProject.setState({ project: { name: "p", root: "/p", trusted: true, settings: {} } as unknown as ProjectInfo });
+    search = async (onFile) => {
+      for (const relPath of ["a.test.ts", "b.ts"])
+        onFile({
+          path: `/p/${relPath}`,
+          relPath,
+          matches: [{ line: 0, text: "order", ranges: [[0, 5]], textOffset: 0 }],
+        });
+      return null;
+    };
+    render(<FindInFilesOverlay />);
+    act(() => showFindPopup(false, { query: "order" }));
+    await settle();
+    const row = (name: string) =>
+      within(screen.getByRole("listbox", { name: "Matches" }))
+        .getByTitle(name)
+        .closest('[role="option"]') as HTMLElement;
+    expect(row("a.test.ts").style.getPropertyValue("--row-tint")).toBe("var(--file-color-green)");
+    expect(row("b.ts").style.getPropertyValue("--row-tint")).toBe("");
+  });
+
   it("⇧↓ extends the selection; ↵ in Replace mode replaces the selected rows", async () => {
     render(<FindInFilesOverlay />);
     act(() => showFindPopup(true, { query: "order" }));

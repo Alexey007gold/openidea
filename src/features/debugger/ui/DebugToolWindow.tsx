@@ -1,6 +1,15 @@
 /** Debug tool window: toolbar, Threads & Variables (frames + variables), Console. */
 import { writeClipboardText } from "@/platform/clipboard";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type CSSProperties,
+} from "react";
 import clsx from "clsx";
 import { executeAction } from "@/platform/actions";
 import { editorPrefs } from "@/platform/editorSettings";
@@ -78,6 +87,7 @@ import { useDebugSessionExtensions, usePaneShown } from "@/workbench/contributio
 import { useToolWindowPanelAnchor } from "@/workbench/toolwindows/store";
 import styles from "./DebugToolWindow.module.css";
 import { tx, useTx } from "@/platform/i18n";
+import { useFileColors } from "@/workbench/fileColors";
 
 function ToolButton({ action, icon, tone, title }: { action: string; icon: string; tone?: "danger"; title?: string }) {
   const enabled = useActionEnabled(action);
@@ -582,6 +592,8 @@ function ThreadSelector({ session }: { session: DebugSession }) {
 function FramesPane({ session }: { session: DebugSession }) {
   const processStopping = useDebug(() => isProcessStopping(session));
   const root = useProject((s) => s.project?.root ?? null);
+  const fileColors = useFileColors("navigation");
+  const tintOf = (path: string | null | undefined) => (path ? fileColors?.(path) : undefined);
   const [showAll, setShowAll] = useState(false);
   const view = useFramesView();
   const list = useRef<HTMLDivElement>(null);
@@ -667,7 +679,9 @@ function FramesPane({ session }: { session: DebugSession }) {
                 styles.frame,
                 item.frame.id === session.selectedFrame && styles.frameSelected,
                 item.library && styles.frameLibrary,
+                tintOf(item.frame.path) && styles.frameTinted,
               )}
+              style={{ "--row-tint": tintOf(item.frame.path) } as CSSProperties}
               onClick={() => selectFrame(session.id, item.frame.id)}
               onContextMenu={(e) => {
                 e.preventDefault();

@@ -21,6 +21,7 @@ import { commitDescription } from "./model";
 import { repoRoot, selectCommit, useCreatePr, type CreateChange } from "./store";
 import styles from "./Create.module.css";
 import { useRowHeight } from "@/ui/density";
+import { useFileColors } from "@/workbench/fileColors";
 
 function Centered({ children, error }: { children: ReactNode; error?: boolean }) {
   return <div className={error ? `${styles.centered} ${styles.errorText}` : styles.centered}>{children}</div>;
@@ -178,6 +179,7 @@ function showDiff(all: readonly CreateChange[], first: CreateChange) {
 
 function ChangesTree() {
   const rowHeight = useRowHeight(22);
+  const fileColors = useFileColors("navigation");
   const changes = useCreatePr((s) => s.changes);
   const files = changes?.state === "ok" ? changes.value : null;
   const roots = useMemo(() => (files ? buildFileTree(files, (f) => f.path) : []), [files]);
@@ -221,6 +223,7 @@ function ChangesTree() {
   return (
     <div ref={content} className={styles.treePane}>
       <Tree<FileTreeNode<CreateChange>>
+        rowTint={(n) => (n.file ? fileColors?.(n.file.diff.path) : undefined)}
         key={changes.value.length ? "files" : "empty"}
         className={styles.tree}
         roots={roots}

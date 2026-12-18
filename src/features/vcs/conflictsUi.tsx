@@ -37,6 +37,7 @@ import {
 import styles from "./ConflictsDialog.module.css";
 import { tx } from "@/platform/i18n";
 import { workflowSettings } from "@/platform/workflowSettings";
+import { useFileColors } from "@/workbench/fileColors";
 
 export interface UnstashConflictContext {
   repo: string;
@@ -267,6 +268,7 @@ function ConflictsDialog({
   onClose: () => void;
 }) {
   const roots = useVcs((s) => s.roots);
+  const fileColors = useFileColors("navigation");
   const scope = stash ? [stash.repo] : (session?.roots ?? repositories);
   const files = conflictedFiles(useVcs((s) => s.status)).filter((file) => inConflictScope(file.path, roots, scope));
   const resolved = useVcs((s) => s.resolvedConflicts);
@@ -404,6 +406,7 @@ function ConflictsDialog({
               autoFocus={active >= 0 && !canConclude}
               items={rows}
               getKey={(row) => row.key}
+              rowTint={(row) => ("path" in row ? fileColors?.(row.path) : undefined)}
               isSection={isSection}
               renderSection={(row) =>
                 "header" in row && (row.header === "Unresolved" ? tx("Unresolved") : tx("Resolved"))

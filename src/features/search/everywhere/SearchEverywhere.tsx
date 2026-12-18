@@ -111,6 +111,7 @@ import {
   useLibrarySourceOrigins,
 } from "@/platform/libraryOrigin";
 import { isVirtualUri, virtualContainer } from "@/platform/virtualDocs";
+import { useFileColors } from "@/workbench/fileColors";
 
 type SeScope = "allPlaces" | ProjectFileSet;
 
@@ -189,6 +190,7 @@ function assignShortcutOf(tx: Tx): string {
 
 function SearchEverywhereDialog() {
   const tx = useTx();
+  const fileColors = useFileColors("navigation");
   const historyTitle = historyTitleOf(tx);
   const rowHeight = useRowHeight(ROW);
   const [initialSize] = useState(loadSearchEverywhereSize);
@@ -732,6 +734,11 @@ function SearchEverywhereDialog() {
     >
       {rows.length > 0 && (
         <List<SeRow>
+          rowTint={(r) =>
+            r.kind === "file" || r.kind === "symbol" || r.kind === "text"
+              ? fileColors?.(r.path, r.kind === "file" && !!r.folder)
+              : undefined
+          }
           id="se-results"
           items={rows}
           getKey={(r) => r.key}

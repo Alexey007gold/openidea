@@ -29,6 +29,7 @@ import {
   type TreeRowState,
   T,
 } from "@/ui";
+import { useFileColors } from "@/workbench/fileColors";
 import {
   activeUsageSearch,
   closeUsageTab,
@@ -151,6 +152,7 @@ function openUsage(u: Usage, focus: boolean) {
 
 export function UsagesView() {
   const tx = useTx();
+  const fileColors = useFileColors("navigation");
   const search = useUsages(activeUsageSearch);
   const root = useProject((s) => s.project?.root ?? "");
   const [collapsed, setCollapsed] = useState<{ id: number | null; keys: ReadonlySet<string> }>({
@@ -366,6 +368,13 @@ export function UsagesView() {
         )}
         <UsagesSplit preview={<UsagesPreview node={visibleLead} files={files} />}>
           <Tree<Node>
+            rowTint={(n) =>
+              n.kind === "file"
+                ? fileColors?.(n.group.path)
+                : n.kind === "usage"
+                  ? fileColors?.(n.usage.path)
+                  : undefined
+            }
             key={`${search.id}:${accessOptions.read}:${accessOptions.write}:${fileSet}`}
             aria-label="Usages"
             handleRef={tree}

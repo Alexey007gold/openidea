@@ -13,6 +13,7 @@ import { tx, useI18n } from "@/platform/i18n";
 import { call, commands, nextRequestId } from "@/platform/ipc";
 import { fileIconName, IconButton, showContextMenu, T, Tree } from "@/ui";
 import { editorService, notifications } from "@/workbench/contributions";
+import { useFileColors } from "@/workbench/fileColors";
 import { openVcsDiff, withChain, type DiffData } from "./diffInput";
 import { selectGitTab } from "./logStore";
 import { errorMessage } from "./ops";
@@ -320,6 +321,7 @@ function leavesOf(node: UpdateNode): UpdateNode[] {
 export function SvnUpdateInfo({ id }: { id: string }) {
   useI18n((s) => s.locale);
   const update = useSvnUpdates((s) => s.updates.find((u) => u.id === id));
+  const fileColors = useFileColors("navigation");
   const [byFolder, setByFolder] = useState(false);
   const [byChangelist, setByChangelist] = useState(false);
   const [revisions, setRevisions] = useState<SvnIncomingRevision[] | null>(null);
@@ -468,6 +470,7 @@ export function SvnUpdateInfo({ id }: { id: string }) {
         }}
       >
         <Tree<UpdateNode>
+          rowTint={(n) => (n.file ? fileColors?.(n.file.path) : undefined)}
           className={styles.revisionTree}
           aria-label={tx("Update Info")}
           roots={[root]}

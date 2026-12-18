@@ -23,6 +23,7 @@ import {
 import { ChangedFileIcon } from "@/ui/ChangedFileIcon";
 import { maybeEditorService, menuGroupItems, type EditorInput } from "@/workbench/contributions";
 import { useToolWindowLayout } from "@/workbench/toolwindows/store";
+import { useFileColors } from "@/workbench/fileColors";
 import clsx from "clsx";
 import {
   useCallback,
@@ -253,6 +254,7 @@ export function CommitDetails({ commits, fileHistory = false }: { commits: Commi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idsKey, fromParents, parentIndex, commitRoot, filesKey, kind, many, readOnly, showLineStats]);
 
+  const fileColors = useFileColors("navigation");
   const groupByDirectory = useLogOptions((s) => s.groupByDirectory);
   const [selectedKeys, setSelectedKeys] = useState<ReadonlySet<string>>(() => new Set());
   const treeRef = useRef<TreeHandle>(null);
@@ -640,6 +642,9 @@ export function CommitDetails({ commits, fileHistory = false }: { commits: Commi
               getKey={(n) => n.key}
               getLabel={(n) => n.name}
               getChildren={(n) => (n.file ? undefined : n.children)}
+              rowTint={(n) =>
+                n.file ? fileColors?.(absolutePath(n.file.path, n.file.repo ?? commitRoot ?? undefined)) : undefined
+              }
               isExpandable={(n) => !n.file}
               expanded={expanded ?? new Set(allDirs)}
               onExpandedChange={(next) => setExpanded(next)}
