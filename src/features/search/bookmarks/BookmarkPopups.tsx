@@ -59,6 +59,7 @@ import {
 } from "./store";
 import styles from "./BookmarkPopups.module.css";
 import { useRowHeight } from "@/ui/density";
+import { useFileColors } from "@/workbench/fileColors";
 
 export function BookmarkPopupsOverlay() {
   const chooser = useBookmarkPopups((s) => s.chooser);
@@ -221,6 +222,7 @@ const MIN_HEIGHT = 260;
 
 function BookmarksPopup() {
   const tx = useTx();
+  const fileColors = useFileColors("navigation");
   const rowHeight = useRowHeight();
   const items = useBookmarks((s) => s.items);
   const paths = useBookmarks((s) => s.paths);
@@ -346,6 +348,12 @@ function BookmarksPopup() {
           onKeyDown={onKeyDown}
         >
           <List<Row>
+            rowTint={(r) => {
+              if (r.kind === "file") return fileColors?.(r.path);
+              if (r.kind === "path") return fileColors?.(r.path, r.dir);
+              if (r.kind !== "mark" || r.bookmark.path.startsWith("git-log:")) return undefined;
+              return fileColors?.(r.bookmark.path);
+            }}
             items={rows}
             getKey={(r) => r.key}
             isSection={isSectionRow}

@@ -14,6 +14,7 @@ import { baseName, dirName, effectiveKind, KIND_COLOR, rootOf } from "./model";
 import { repositoryPath } from "./repositoryPaths";
 import { refreshNow, repoName, useVcs } from "./store";
 import { useWorkflowSettings } from "@/platform/workflowSettings";
+import { useFileColors } from "@/workbench/fileColors";
 import styles from "./LocalChangesReviewDialog.module.css";
 
 export type AffectedFiles = readonly [repo: string | null, files: readonly string[]];
@@ -55,6 +56,7 @@ const operationText = {
 };
 
 interface ReviewFile {
+  path: string;
   key: string;
   status: FileStatus | undefined;
 }
@@ -104,6 +106,7 @@ function LocalChangesReviewDialog({
   onDone: (decision: ReviewDecision | null) => void;
 }) {
   const content = useRef<HTMLDivElement>(null);
+  const fileColors = useFileColors("navigation");
   const status = useVcs((s) => s.status);
   const roots = useVcs((s) => s.roots);
   const policy = useWorkflowSettings((s) => s.vcs.git.saveChangesPolicy);
@@ -121,7 +124,7 @@ function LocalChangesReviewDialog({
       const file = changes.get(path);
       if (!file && known.has(path)) continue;
       const key = `file:${path}`;
-      children.push({ key, name: relative, file: { key, status: file }, children: [], count: 1 });
+      children.push({ key, name: relative, file: { key, path, status: file }, children: [], count: 1 });
     }
     if (!children.length) continue;
     visible.push([repo, children.map((child) => child.name)]);
@@ -253,6 +256,7 @@ function LocalChangesReviewDialog({
             />
           </div>
           <Tree
+            rowTint={(node) => (node.file ? fileColors?.(node.file.path) : undefined)}
             roots={nodes}
             getKey={(node) => node.key}
             getLabel={(node) => node.name}

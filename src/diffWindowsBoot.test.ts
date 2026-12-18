@@ -13,6 +13,11 @@ vi.mock("./features/code-insight/diffUsages", () => ({ activateDiffUsages }));
 const registerSearchPopups = vi.hoisted(() => () => () => {});
 vi.mock("./features/search/popups", () => ({ registerSearchPopups }));
 vi.mock("./platform/keymap", () => ({ installKeyboardDispatcher: () => {} }));
+const initProjectRoots = vi.hoisted(() => () => () => {});
+vi.mock("./platform/projectRoots", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./platform/projectRoots")>()),
+  initProjectRoots,
+}));
 
 // Every window without the workbench whose diff panes show a file's working copy: without the
 // LSP diff add-ons those panes lose semantic colours, quick docs and ⌘-click navigation.
@@ -36,6 +41,11 @@ describe("windows showing diffs", () => {
   it("loads the search popups into the diff window", () => {
     boots.diff("main");
     expect(steps.map(([, run]) => run)).toContain(registerSearchPopups);
+  });
+
+  it("loads the source roots into the diff window, for the test colour in its file lists", () => {
+    boots.diff("main");
+    expect(steps.map(([, run]) => run)).toContain(initProjectRoots);
   });
 
   it.each(["diff", "comparison", "deployment"] as const)(

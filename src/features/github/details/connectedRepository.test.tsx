@@ -30,6 +30,7 @@ vi.mock("@/platform/ipc", async (importOriginal) => {
 const menu = vi.hoisted(() => vi.fn());
 vi.mock("@/ui", async (original) => ({ ...(await original<typeof import("@/ui")>()), showContextMenu: menu }));
 
+import { useProject } from "@/platform/project";
 import { useVcs } from "@/features/vcs/store";
 import { provideEditorService, type EditorService } from "@/workbench/contributions";
 import type { GHCommitFile, GHPullRequest, GHRepository, GHUser } from "../api/types";
@@ -96,6 +97,19 @@ function jumpToSource(): unknown {
 }
 
 describe("the pull request's connected repository", () => {
+  it("tints the pull request's test files, by their path in that repository", () => {
+    const previous = useProject.getState().project;
+    useProject.setState({ project: { name: "b", root: "/b", settings: {} } as never });
+    const test = { ...file, filename: "src/a.test.ts" };
+    try {
+      render(<ChangesTree number={1} files={[test]} commitSha="c" viewedState={undefined} threads={[]} checkedOut />);
+      const row = screen.getByText("a.test.ts").closest<HTMLElement>('[role="treeitem"]')!;
+      expect(row.style.getPropertyValue("--row-tint")).toBe("var(--file-color-green)");
+    } finally {
+      useProject.setState({ project: previous });
+    }
+  });
+
   it("Jump to Source opens the file in the connected repository, not the one selected in the VCS widgets", () => {
     expect(jumpToSource()).toBe("/b/src/a.ts");
   });

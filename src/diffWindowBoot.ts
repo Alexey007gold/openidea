@@ -9,6 +9,7 @@ import { trackRuntimeSettings } from "./features/settings/runtime";
 import { activate as vcs } from "./features/vcs";
 import { activateDiffWindow, DiffWindow } from "./features/vcs/DiffWindow";
 import { installKeyboardDispatcher } from "./platform/keymap";
+import { initProjectRoots } from "./platform/projectRoots";
 import { activateList } from "./windowBoot";
 
 /**
@@ -19,6 +20,7 @@ export function bootDiffWindow(parent: string): ComponentType {
   activateList("diff window", [
     ["locale", installLocaleSync],
     ["settings", trackRuntimeSettings],
+    ["projectRoots", initProjectRoots],
     ["menu", installMenuBridge],
     ["touchBar", installTouchBar],
     ["lsp", activateDiffLsp],

@@ -63,6 +63,7 @@ import { useStagingArea } from "./staging";
 import { currentRepoRoot, refreshNow, repoOf, statusOf, useVcs } from "./store";
 import styles from "./common.module.css";
 import { tx, useTx } from "@/platform/i18n";
+import { useFileColors } from "@/workbench/fileColors";
 import previewStyles from "./ApplyPatch.module.css";
 import type { PatchDiffRequest } from "./patchDiff";
 import { useDiffSource } from "./diffSource";
@@ -674,6 +675,7 @@ function ApplyPatchDialog({
   onClose: () => void;
 }) {
   const t = useTx();
+  const fileColors = useFileColors("navigation");
   const source = sourcePath ? baseName(sourcePath) : t("Clipboard");
   const [initialRepo] = useState(currentRepoRoot);
   const root = useVcs((s) => s.root);
@@ -1100,6 +1102,10 @@ function ApplyPatchDialog({
             </div>
           ) : (
             <Tree
+              rowTint={(f) => {
+                const target = placements.get(f.path)?.target;
+                return target ? fileColors?.(target) : undefined;
+              }}
               roots={files}
               getKey={(f) => f.path}
               getLabel={(f) => placements.get(f.path)?.target ?? f.path}
