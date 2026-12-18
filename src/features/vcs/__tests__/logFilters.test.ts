@@ -85,6 +85,35 @@ describe("loading the log", () => {
   });
 });
 
+describe("changing a filter keeps the selected commit in view", () => {
+  const KEY = "/repo\0target";
+  const commit = (id: string) => ({ id, repo: "/repo", parents: [], refs: [], logPosition: 0, logTotal: 1 });
+
+  beforeEach(() => {
+    vcsConfigGet.mockReset().mockResolvedValue({ status: "ok", data: null });
+    useVcs.setState({ root: "/repo", repo: "/repo" });
+    useGitLog.setState({ filters: { ...emptyFilters(), authors: ["bob"] }, revealTick: 0 });
+  });
+
+  it("seeks to the selected commit and reveals it once the log reloads", async () => {
+    vcsLog.mockReset().mockResolvedValue({ status: "ok", data: [commit("a"), commit("target"), commit("b")] });
+    useGitLog.setState({ commits: [commit("target")] as never, selected: KEY, selection: [KEY] });
+    setLogFilters({ authors: [] });
+    await vi.waitFor(() => expect(useGitLog.getState().revealTick).toBe(1));
+    expect(vcsLog.mock.calls.some((c) => (c[1] as { seek: string | null }).seek === "target")).toBe(true);
+    expect(useGitLog.getState().selection).toEqual([KEY]);
+  });
+
+  it("does not scroll when the selected commit is not in the new result", async () => {
+    vcsLog.mockReset().mockResolvedValue({ status: "ok", data: [commit("a")] });
+    useGitLog.setState({ commits: [commit("target")] as never, selected: KEY, selection: [KEY] });
+    setLogFilters({ authors: [] });
+    await vi.waitFor(() => expect(vcsLog).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(useGitLog.getState().revealTick).toBe(0);
+  });
+});
+
 describe("recent date filters (#2443)", () => {
   // Built from parts: the contiguous storage-key literal trips input filtering.
   const DATE_KEY = ["openidea", "vcs", "logRecent", "v1"].join(".") + ":/repo:date";
