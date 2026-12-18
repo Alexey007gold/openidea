@@ -60,6 +60,8 @@ import { canUpdateBranch, registerLogPaneActions, useBranchesPane } from "../log
 import { emptyFilters, useGitLog } from "../logStore";
 import { renameFrom } from "../model";
 import { useVcs } from "../store";
+import { useProject } from "@/platform/project";
+import { useProjectRoots } from "@/platform/projectRoots";
 
 const b = (name: string, opts: Partial<Branch> = {}): Branch => ({
   name,
@@ -408,6 +410,33 @@ describe("changed files pane", () => {
     expect(screen.getAllByText("src")).toHaveLength(2);
     unmount();
     expect(useLogChanges.getState().selected).toEqual([]);
+    useVcs.setState(previous);
+  });
+
+  it("tints test files like the project tree", async () => {
+    const previous = useVcs.getState();
+    useVcs.setState({ root: "/repo", repo: "/repo", roots: ["/repo"] });
+    useProject.setState({
+      project: { name: "p", root: "/repo", trusted: true, isGit: true, settings: {} } as never,
+      settings: {} as never,
+    });
+    useProjectRoots.setState({
+      root: "/repo",
+      detected: [{ path: "src/test/java", kind: "test", detectedFrom: "pom.xml" }],
+    });
+    vcsCommitFiles.mockResolvedValue({
+      status: "ok",
+      data: [
+        { path: "src/test/java/AppTest.java", kind: "modified", oldPath: null },
+        { path: "src/main/java/App.java", kind: "modified", oldPath: null },
+      ],
+    });
+    useGitLog.setState({ commits: [commit], selected: commit.id, selection: [commit.id] });
+    const { unmount } = render(<CommitDetails commits={[commit]} />);
+    const row = (name: string) => screen.getByText(name).closest('[role="treeitem"]') as HTMLElement;
+    expect((await screen.findByText("AppTest.java")) && row("AppTest.java").className).toMatch(/testFile/);
+    expect(row("App.java").className).not.toMatch(/testFile/);
+    unmount();
     useVcs.setState(previous);
   });
 

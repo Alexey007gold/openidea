@@ -37,7 +37,9 @@ import {
 import { DIFF_KIND, diffInput } from "../diffInput";
 import { useDiffSource } from "../diffSource";
 import { buildFileTree, dirKeys, type FileTreeNode } from "../fileTree";
+import { isTestFile, useEffectiveRoots } from "@/platform/projectRoots";
 import styles from "../GitLog.module.css";
+import viewStyles from "../CommitView.module.css";
 import {
   canApplySelectedChanges,
   canCreatePatchFromLogChanges,
@@ -243,6 +245,7 @@ export function CommitDetails({ commits, fileHistory = false }: { commits: Commi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idsKey, fromParents, parentIndex, commitRoot, filesKey, kind, many, readOnly, showLineStats]);
 
+  const projectRoots = useEffectiveRoots();
   const groupByDirectory = useLogOptions((s) => s.groupByDirectory);
   const [selectedKeys, setSelectedKeys] = useState<ReadonlySet<string>>(() => new Set());
   const treeRef = useRef<TreeHandle>(null);
@@ -597,6 +600,11 @@ export function CommitDetails({ commits, fileHistory = false }: { commits: Commi
               getKey={(n) => n.key}
               getLabel={(n) => n.name}
               getChildren={(n) => (n.file ? undefined : n.children)}
+              rowClassName={(n) =>
+                n.file && isTestFile(absolutePath(n.file.path, n.file.repo ?? commitRoot ?? undefined), projectRoots)
+                  ? viewStyles.testFile
+                  : undefined
+              }
               isExpandable={(n) => !n.file}
               expanded={expanded ?? new Set(allDirs)}
               onExpandedChange={(next) => setExpanded(next)}
