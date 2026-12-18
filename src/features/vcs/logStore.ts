@@ -977,7 +977,9 @@ function rememberRecentFilters(before: LogFilters) {
 }
 
 export function setLogFilters(patch: Partial<LogFilters>) {
-  useGitLog.setState({ seek: null });
+  const { selected, commits } = useGitLog.getState();
+  const kept = selected ? commits.find((c) => commitKey(c) === selected) : undefined;
+  useGitLog.setState({ seek: kept ? { repo: commitRepo(kept) ?? null, id: kept.id } : null });
   rememberRecentFilters(useGitLog.getState().filters);
   useGitLog.setState((s) => ({
     filters: comparisonFilters(
@@ -986,7 +988,12 @@ export function setLogFilters(patch: Partial<LogFilters>) {
     ),
   }));
   // History of a file in another repository: that repository's log.
-  void reloadLog();
+  void reloadLog().then(() => {
+    const state = useGitLog.getState();
+    if (kept && state.selected === selected && state.commits.some((c) => commitKey(c) === selected)) {
+      useGitLog.setState((s) => ({ revealTick: s.revealTick + 1 }));
+    }
+  });
 }
 
 function logRepositoryScope(state: LogState) {
