@@ -811,6 +811,13 @@ describe("Tree double-click", () => {
     expect(row).toHaveAttribute("aria-selected", "true");
   });
 
+  it("activates a file when its empty chevron slot is double-clicked", () => {
+    const { tree, onActivate } = setup();
+    const row = within(tree).getByRole("treeitem", { name: "README.md" });
+    fireEvent.doubleClick(row.querySelector("[data-tree-toggle]")!);
+    expect(onActivate).toHaveBeenCalledWith(expect.objectContaining({ id: "README.md" }), expect.anything());
+  });
+
   it("still expands a folder on double-click", () => {
     const { tree } = setup();
     const row = within(tree).getByRole("treeitem", { name: "src" });
