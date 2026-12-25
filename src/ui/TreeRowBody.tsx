@@ -65,7 +65,9 @@ export function TreeChevron({ expandable, expanded, onToggle }: TreeChevronProps
         event.stopPropagation();
         onToggle();
       }}
-      onDoubleClick={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => {
+        if (expandable) event.stopPropagation();
+      }}
     >
       {expandable && (
         <Icon
