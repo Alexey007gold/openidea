@@ -293,6 +293,20 @@ export interface DiffPanes {
   destroy(): void;
 }
 
+const holdScrollExtent = ViewPlugin.define((view) => {
+  const extent = view.scrollDOM.appendChild(document.createElement("div"));
+  extent.className = "cm-diffScrollExtent";
+  extent.setAttribute("aria-hidden", "true");
+  const size = () => (extent.style.height = `${view.contentHeight}px`);
+  size();
+  return {
+    update: (u) => {
+      if (u.geometryChanged) size();
+    },
+    destroy: () => extent.remove(),
+  };
+});
+
 /**
  * Scroll synchronization for the padded panes of an aligned side-by-side diff:
  * MergeView pads the panes so their lines lay out identically, so one `scrollTop`
@@ -320,13 +334,16 @@ export class PaddedPanes implements DiffPanes {
 
   constructor(sync: boolean) {
     this.sync = sync;
-    this.extension = EditorView.updateListener.of((u) => {
-      if (this.mv && mirroredUncollapse(this.mirror, this.mv, u)) return;
-      if (u.heightChanged && !u.docChanged && this.mv) {
-        const side: Side | null = u.view === this.mv.a ? "a" : u.view === this.mv.b ? "b" : null;
-        if (side && this.moved[side] !== null) this.moved[side] = u.view.scrollDOM.scrollTop;
-      }
-    });
+    this.extension = [
+      holdScrollExtent,
+      EditorView.updateListener.of((u) => {
+        if (this.mv && mirroredUncollapse(this.mirror, this.mv, u)) return;
+        if (u.heightChanged && !u.docChanged && this.mv) {
+          const side: Side | null = u.view === this.mv.a ? "a" : u.view === this.mv.b ? "b" : null;
+          if (side && this.moved[side] !== null) this.moved[side] = u.view.scrollDOM.scrollTop;
+        }
+      }),
+    ];
   }
 
   attach(mv: MergeView) {
@@ -511,6 +528,7 @@ export class UnalignedPanes implements DiffPanes {
         ? Math.min(MAX_RATIO, Math.max(MIN_RATIO, opts.initialRatio))
         : loadRatio();
     this.extension = [
+      holdScrollExtent,
       gapMarks,
       changedLineGutters,
       EditorView.updateListener.of((u) => {

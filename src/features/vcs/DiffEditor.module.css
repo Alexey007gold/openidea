@@ -428,6 +428,15 @@
   opacity: 0;
 }
 
+.host :global(.cm-diffScrollExtent) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .host :global(.cm-diffDivider) {
   position: relative;
   flex: none;
