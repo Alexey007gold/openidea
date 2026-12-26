@@ -46,6 +46,7 @@ export default defineConfig({
         "agentSelectionDrag.spec.ts",
         "agentSubagentChipFocus.spec.ts",
         "debugValueLayout.spec.ts",
+        "diffOpenScroll.spec.ts",
         "evaluateBesideEditor.spec.ts",
         "findInFilesArrows.spec.ts",
         "gitInlineBlameLayout.spec.ts",
