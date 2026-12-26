@@ -159,6 +159,7 @@ import {
   changeTreeDiffData,
   diffInput,
   openDiff,
+  onDiffWindowInput,
   openVcsDiff,
   opensDiffOnActivate,
   targetsDiffData,
@@ -1164,13 +1165,13 @@ function ChangesTreeContent({ mode, amended, runner, storageKey }: ChangesTreePr
     return [m, up] as const;
   }, [roots]);
 
-  const [nodeToReveal, setNodeToReveal] = useState<{ key: string } | null>(null);
+  const [nodeToReveal, setNodeToReveal] = useState<{ key: string; fromWindow: boolean } | null>(null);
   const revealNode = useCallback(
-    (node: ChangeNode) => {
+    (node: ChangeNode, fromWindow = false) => {
       const ancestors = new Set<string>();
       for (let key = parents.get(node.key); key; key = parents.get(key)) ancestors.add(key);
       setCollapsed((current) => new Set([...current].filter((key) => !ancestors.has(key))));
-      setNodeToReveal({ key: node.key });
+      setNodeToReveal({ key: node.key, fromWindow });
     },
     [parents],
   );
@@ -1194,18 +1195,20 @@ function ChangesTreeContent({ mode, amended, runner, storageKey }: ChangesTreePr
   }, [previewTree, byKey, revealNode]);
 
   const followedDiff = useRef<string | null>(null);
+  const followingWindow = useRef(false);
   useEffect(() => {
     const editor = maybeEditorService();
+    const nodeOf = (input: EditorInput) =>
+      [...byKey.values()].find(
+        (node) => node.type === "file" && node.path === input.path && diffInput(changeNodeDiff(node)).key === input.key,
+      );
     const followDiff = (input: EditorInput | null) => {
       if (input?.kind !== DIFF_KIND) {
         followedDiff.current = null;
         return;
       }
       if (input.key === followedDiff.current) return;
-      const node = [...byKey.values()].find((node) => {
-        if (node.type !== "file" || node.path !== input.path) return false;
-        return diffInput(changeNodeDiff(node)).key === input.key;
-      });
+      const node = nodeOf(input);
       if (node) {
         followedDiff.current = input.key;
         revealNode(node);
@@ -1214,14 +1217,23 @@ function ChangesTreeContent({ mode, amended, runner, storageKey }: ChangesTreePr
       }
     };
     followDiff(editor?.activeInput?.() ?? null);
-    return editor?.onActiveInputChange?.(followDiff);
+    const offWindow = onDiffWindowInput((input) => {
+      const node = nodeOf(input);
+      if (node) revealNode(node, true);
+    });
+    const offEditor = editor?.onActiveInputChange?.(followDiff);
+    return () => {
+      offWindow();
+      offEditor?.();
+    };
   }, [byKey, revealNode]);
 
   // While the active tab shows one of this tree's diffs, a single selected file replaces it,
   // keeping focus in the tree (a click or arrow key walks the changes).
   const followSelection = (nodes: readonly ChangeNode[]) => {
     const node = nodes.length === 1 ? nodes[0] : undefined;
-    if (mode === "dialog" || node?.type !== "file" || node.group === "ignored" || !node.path) return;
+    if (followingWindow.current || mode === "dialog" || node?.type !== "file" || node.group === "ignored" || !node.path)
+      return;
     const active = maybeEditorService()?.activeInput?.();
     if (active?.kind !== DIFF_KIND || active.key !== followedDiff.current) return;
     if (diffInput(changeNodeDiff(node)).key === active.key) return;
@@ -1233,7 +1245,10 @@ function ChangesTreeContent({ mode, amended, runner, storageKey }: ChangesTreePr
 
   // Reveal only after the ancestors have expanded, without moving keyboard focus.
   useLayoutEffect(() => {
-    if (nodeToReveal) treeRef.current?.reveal(nodeToReveal.key);
+    if (!nodeToReveal) return;
+    followingWindow.current = nodeToReveal.fromWindow;
+    treeRef.current?.reveal(nodeToReveal.key);
+    followingWindow.current = false;
   }, [nodeToReveal]);
 
   const selectOpened = () => {

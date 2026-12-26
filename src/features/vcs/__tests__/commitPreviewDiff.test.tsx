@@ -48,7 +48,7 @@ vi.mock("../diffInput", async (original) => ({
 
 import { CommitToolWindow, LocalChangesView } from "../CommitView";
 import { setCommitDiffPreview, useCommit } from "../commitStore";
-import { chainNeighbour, diffInput, workingDiffData } from "../diffInput";
+import { chainNeighbour, diffInput, diffWindowShows, workingDiffData } from "../diffInput";
 import { useVcs } from "../store";
 
 /** The splitter between the changes and the preview: the only vertical one in the layout. */
@@ -321,6 +321,14 @@ describe("the active diff follows the selected file (#2492)", () => {
     editor.input = input;
     render(<CommitToolWindow />);
     selectFirstFile();
+    expect(openDiff).not.toHaveBeenCalled();
+  });
+
+  it("follows a diff window's file without replacing the open diff tab", () => {
+    editor.input = diffInput(workingDiffData("/p/b.ts"));
+    render(<CommitToolWindow />);
+    act(() => diffWindowShows(workingDiffData("/p/a.ts")));
+    expect(useCommit.getState().selection).toEqual(["/p/a.ts"]);
     expect(openDiff).not.toHaveBeenCalled();
   });
 
