@@ -162,6 +162,7 @@ function RecentFilesDialog() {
   const [paths, setPaths] = useState<string[] | null>(() => (needsRecent ? null : []));
   const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
   const [query, setQuery] = useState("");
+  useEffect(() => useRecentPopup.setState({ query }), [query]);
   const [column, setColumn] = useState<"files" | "tools">("files");
   const [fileIndex, setFileIndex] = useState<number | null>(null);
   const [toolIndex, setToolIndex] = useState(0);
@@ -660,6 +661,7 @@ function RecentLocationsDialog() {
     lineHeight: `${lineHeight}px`,
   };
   const [query, setQuery] = useState("");
+  useEffect(() => useRecentPopup.setState({ query }), [query]);
   const [index, setIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
