@@ -47,7 +47,7 @@ import {
   installOperationNoticeExpiry,
   openGitRevisionComparison,
 } from "./operations";
-import { annotationsShown, blameSlot } from "./blame";
+import { annotateContextMenu, annotationsShown, blameSlot } from "./blame";
 import { activateRevisionAnnotations } from "./annotateRevisionProvider";
 import { inlineBlame } from "./inlineBlame";
 import {
@@ -247,6 +247,7 @@ function registerGitContributions(): () => void {
       id: "vcs.changeMarkers",
       order: 60,
       extensions: (ctx) => [changeMarkers(ctx), blameSlot(), inlineBlame(ctx)],
+      findPreviewExtensions: (ctx) => [blameSlot(), annotateContextMenu(ctx.path)],
     }),
     registerMenuGroup({
       id: "vcs.gutter",

@@ -6,6 +6,7 @@ import type { BlameLine, Commit } from "@/bindings";
 import { useI18n } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
 import {
+  annotateContextMenu,
   annotationsShown,
   blameSlot,
   commitBackgrounds,
@@ -110,6 +111,25 @@ afterEach(() => {
 });
 
 describe("git blame gutter and commit popup", () => {
+  it("offers Annotate on right-click in a Find in Files preview, then closes it", async () => {
+    view = new EditorView({
+      parent: document.body,
+      state: EditorState.create({ doc: "line", extensions: [blameSlot(), annotateContextMenu("/repo/a.ts")] }),
+    });
+    const pick = async () => {
+      mocks.menu.mockClear();
+      fireEvent.contextMenu(view!.contentDOM);
+      const [item] = mocks.menu.mock.calls[0]![1] as { label: string; run: () => void }[];
+      item!.run();
+      await act(async () => {});
+      return item!.label;
+    };
+    expect(await pick()).toBe("Annotate with Git Blame");
+    expect(annotationsShown(view)).toBe(true);
+    expect(await pick()).toBe("Close Annotations");
+    expect(annotationsShown(view)).toBe(false);
+  });
+
   it("opens the SVN log for the annotated file in a mixed workspace", async () => {
     const path = "/workspace/projA/MainA.java";
     useVcs.setState({

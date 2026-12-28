@@ -14,7 +14,7 @@ import { notifications } from "@/workbench/contributions";
 import { closeBlamePopup, scheduleCloseBlamePopup, scheduleOpenBlamePopup } from "./BlamePopup";
 import { formatPrettyDay } from "@/platform/dateFormat";
 import { saveVcsSetting } from "./settingsUi";
-import { repoOf, useVcs, vcsKindOf } from "./store";
+import { annotateLabel, hasNoCommits, repoOf, statusOf, useVcs, vcsKindOf } from "./store";
 import { showCommitInLogLabel } from "./vcsKind";
 
 const ZERO = /^0+$/;
@@ -747,6 +747,24 @@ function blameExtension(lines: BlameLine[], source: BlameSource): Extension {
     refresher,
     blameTheme,
   ];
+}
+
+export function annotateContextMenu(path: string): Extension {
+  return ViewPlugin.define((view) => {
+    const open = (event: MouseEvent) => {
+      const shown = annotationsShown(view);
+      if (event.defaultPrevented || (!shown && (!repoOf(path) || hasNoCommits(statusOf(path))))) return;
+      event.preventDefault();
+      showContextMenu(event, [
+        {
+          label: shown ? "Close Annotations" : annotateLabel(path),
+          run: () => void toggleAnnotations(view, path),
+        },
+      ]);
+    };
+    view.dom.addEventListener("contextmenu", open);
+    return { destroy: () => view.dom.removeEventListener("contextmenu", open) };
+  });
 }
 
 export function annotationsShown(view: EditorView): boolean {
