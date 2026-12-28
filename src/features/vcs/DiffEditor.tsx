@@ -224,6 +224,7 @@ interface Attached {
   key: string;
   a: DocumentAttachment | null;
   b: DocumentAttachment | null;
+  workingCopy?: DocumentAttachment | null;
 }
 
 interface StaticSides {
@@ -387,7 +388,10 @@ function revisionUri(side: DiffSide, path: string): string | null {
 
 /** Joins the open document of a side: a file's for the working file / Compare Files, a revision's own for a revision. */
 async function attachSide(side: DiffSide, path: string): Promise<DocumentAttachment | null> {
-  const file = sideFile(side, path) ?? revisionUri(side, path);
+  return attachIfPresent(sideFile(side, path) ?? revisionUri(side, path));
+}
+
+async function attachIfPresent(file: string | null): Promise<DocumentAttachment | null> {
   if (!file) return null;
   try {
     return await attachDocument(file);
@@ -669,7 +673,11 @@ function TwoPaneDiff({
   const indexState = useStore(indexDoc?.status ?? emptyStagedStatus);
   const indexReady = !!indexState.base;
   const edited = typedSidesOf(input_);
-  const needsAttach = !gitlink && (!!sideFile(left, path) || !!sideFile(right, path));
+  const windowKind = auxiliaryWindow()?.kind;
+  const attachesRevisions = windowKind === "diff" || windowKind === "comparison";
+  const needsAttach =
+    !gitlink &&
+    [left, right].some((side) => !!sideFile(side, path) || (attachesRevisions && !!revisionUri(side, path)));
   const emptyAttached = useMemo<Attached>(() => ({ key: sidesKey, a: null, b: null }), [sidesKey]);
   const [attachedFor, setAttached] = useState<Attached | null>(null);
   const attached = metadataLoading
@@ -786,19 +794,26 @@ function TwoPaneDiff({
     if (metadataLoading || !needsAttach) return;
     let alive = true;
     let got: Attached | null = null;
-    const sides = [attachSide(left, path), attachSide(right, path)] as const;
-    void Promise.all(sides).then(([a, b]) => {
-      got = { key: sidesKey, a, b };
+    const onlyRevisions = attachesRevisions && !sideFile(left, path) && !sideFile(right, path);
+    const sides = [
+      attachSide(left, path),
+      attachSide(right, path),
+      attachIfPresent(onlyRevisions ? path : null),
+    ] as const;
+    void Promise.all(sides).then(([a, b, workingCopy]) => {
+      got = { key: sidesKey, a, b, workingCopy };
       if (alive) setAttached(got);
       else {
         a?.release();
         b?.release();
+        workingCopy?.release();
       }
     });
     return () => {
       alive = false;
       got?.a?.release();
       got?.b?.release();
+      got?.workingCopy?.release();
       setAttached(null);
       // The pane's revision session ends with it: a file that stays open keeps
       // its document, so the servers go back to the working copy it shows. A

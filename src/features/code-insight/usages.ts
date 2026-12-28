@@ -14,7 +14,7 @@ import { overriddenMethods, overriddenReferences } from "@/editor/lsp/overridden
 import { commands, IpcError, isCancelled, nextRequestId, type FileMatches, type SearchContext } from "@/platform/ipc";
 import { tx } from "@/platform/i18n";
 import { streamSearch } from "@/platform/textSearch";
-import { isVirtualUri } from "@/platform/virtualDocs";
+import { gitRevisionOf, isVirtualUri } from "@/platform/virtualDocs";
 import { setContext } from "@/platform/context";
 import { shortcutLabel } from "@/platform/keymap";
 import { synchronizeDocumentIndexes, toolWindowService } from "@/workbench/contributions";
@@ -120,7 +120,7 @@ function searchedScope(libraries: boolean, found: FetchedUsages, widenable: bool
  * Whether a search from `path` starts in Project and Libraries: a library class is mostly used by
  * the other classes of the libraries, and in Project Files only its own file may mention it.
  */
-const startsInLibraries = (path: string) => inJdtls(path) || isLibraryPath(path);
+const startsInLibraries = (path: string) => inJdtls(path) || isLibraryPath(gitRevisionOf(path)?.path ?? path);
 
 /** A library class of jdtls, which always can search both scopes; java-analyzer says so in its answers. */
 const inJdtls = (path: string) => path.startsWith("jdt:");

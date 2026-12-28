@@ -42,6 +42,7 @@ import { scrollbarMarks, type ScrollbarMark } from "@/editor/api";
 import { backendHighlights } from "@/editor/core/cm/backendHighlights";
 import { editorBaseKeymap, embeddedEditorKeys } from "@/editor/core/cm/baseKeymap";
 import { imeSyllableSpaces } from "@/editor/core/cm/imeCommit";
+import { multiCaretMouse } from "@/editor/core/cm/multiCaret";
 import { openideaHighlightStyle } from "@/editor/core/cm/highlight";
 import { inlineBackground } from "@/editor/core/cm/inlineBg";
 import { languageAndModeFor, languagesForPath, loadSupport } from "@/editor/core/cm/languages";
@@ -711,6 +712,7 @@ export function viewerBase(opts: {
     opts.readOnly ? [] : editableViewerExtensions(opts.path),
     // Add Selection for Next Occurrence, Clone Caret: several carets, as in the editor.
     EditorState.allowMultipleSelections.of(true),
+    multiCaretMouse,
     occurrenceSearch,
     richTextCopyExtension(editorPrefs().general.richTextCopy),
     // Non-editable revision panes still need keyboard selection and copy.

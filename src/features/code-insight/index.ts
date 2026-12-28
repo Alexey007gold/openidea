@@ -23,7 +23,7 @@ import { clearProblems, installProblemsEvents, problemsReport, useProblems } fro
 import { installProblemDecorations } from "./decorations";
 import { ProblemsTabs, ProblemsView, useProblemsHeaderMenu } from "./ProblemsView";
 import { UsagesTabs, UsagesView, canExportUsages, exportUsagesToTextFile, useUsagesHeaderMenu } from "./UsagesView";
-import { UsagesPopup } from "./UsagesPopup";
+import { EDITOR_WHEN, registerUsagesPopup, showUsagesAction } from "./diffUsages";
 import { FindUsagesSettingsOverlay, openFindUsagesSettings } from "./FindUsagesDialog";
 import {
   findUsages,
@@ -32,7 +32,6 @@ import {
   rerunRecentUsages,
   resetUsages,
   showUsageResults,
-  showUsagesPopup,
 } from "./usages";
 import { viewContext, type CaretContext } from "./ipc";
 import { HierarchyTabs, HierarchyView } from "./HierarchyView";
@@ -43,8 +42,6 @@ import { ServerStatus } from "./ServerStatus";
 import { reportProblems } from "./problemsReport";
 import { showTargetFiles } from "./targetFiles";
 import { installWorkspaceEditUndo } from "./workspaceUndo";
-
-const EDITOR_WHEN = "textEditorActive && (editorFocus || !toolWindowFocus) && !embeddedEditorFocus";
 
 /** Recent Find Usages: IDEA's list of the last searches; the chosen one runs again in the tool window. */
 function showRecentUsages() {
@@ -156,7 +153,7 @@ export function activate(): () => void {
       component: ServerStatus,
       title: "Language Services",
     }),
-    registerOverlay({ id: "code-insight.usagesPopup", component: UsagesPopup }),
+    registerUsagesPopup(),
     registerOverlay({ id: "code-insight.findUsagesSettings", component: FindUsagesSettingsOverlay }),
     registerActions([
       alsoInDiff(
@@ -169,16 +166,7 @@ export function activate(): () => void {
         },
         (view) => findUsages(viewContext(view)),
       ),
-      alsoInDiff(
-        {
-          id: "find.showUsages",
-          title: "Show Usages",
-          category: "Find",
-          when: `${EDITOR_WHEN} || usagesWidenable`,
-          run: () => showUsagesPopup(),
-        },
-        (view) => showUsagesPopup(viewContext(view)),
-      ),
+      showUsagesAction(),
       {
         id: "find.recentUsages",
         title: "Recent Find Usages",
