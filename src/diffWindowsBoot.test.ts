@@ -10,6 +10,8 @@ vi.mock("./windowBoot", () => ({
 }));
 vi.mock("./editor/lsp", () => ({ activateDiffLsp }));
 vi.mock("./features/code-insight/diffUsages", () => ({ activateDiffUsages }));
+const registerSearchPopups = vi.hoisted(() => () => () => {});
+vi.mock("./features/search/popups", () => ({ registerSearchPopups }));
 vi.mock("./platform/keymap", () => ({ installKeyboardDispatcher: () => {} }));
 
 // Every window without the workbench whose diff panes show a file's working copy: without the
@@ -30,6 +32,11 @@ describe("windows showing diffs", () => {
     };
   }, 60_000);
   beforeEach(() => void steps.splice(0));
+
+  it("loads the search popups into the diff window", () => {
+    boots.diff("main");
+    expect(steps.map(([, run]) => run)).toContain(registerSearchPopups);
+  });
 
   it.each(["diff", "comparison", "deployment"] as const)(
     "%s window starts the diff panes' language features",

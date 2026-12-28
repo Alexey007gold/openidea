@@ -2,13 +2,16 @@
  * Find tool window results ("Open in Find Window"), one tab per search. As in
  * IDEA a new search replaces the selected tab unless that tab is pinned.
  */
+import { emitTo } from "@tauri-apps/api/event";
 import { create } from "zustand";
 import { whenAllSynced } from "@/editor/api";
+import { auxiliaryWindow } from "@/platform/auxWindow";
 import { call, commands, nextRequestId, type SearchQuery } from "@/platform/ipc";
 import type { FindResultsSource } from "@/workbench/contributions";
 import type { MenuItem } from "@/ui";
 import { loadJson, saveJson } from "../common/open";
 import { maybeToolWindowService } from "../common/services";
+import { OPEN_FIND_WINDOW_EVENT } from "@/platform/search";
 import { cancelRequest, streamSearch } from "@/platform/textSearch";
 import { NO_MARKS, excludedIn, excludedStarts, renewedKeys, type ReplaceMarks } from "./replaceFlow";
 import { FindSession, IDLE, countFileMatches, type FindDeps, type FindState } from "./session";
@@ -80,6 +83,11 @@ export function openInFindWindow(
   title: string,
   { replacement = null, preserveCase = false, newTab = false, deps = ipcFindDeps() }: OpenInFindWindowOptions = {},
 ) {
+  const aux = auxiliaryWindow();
+  if (aux?.kind === "diff") {
+    void emitTo(aux.parent, OPEN_FIND_WINDOW_EVENT, { query, title, options: { replacement, preserveCase, newTab } });
+    return 0;
+  }
   const id = nextTab++;
   const session = new FindSession(deps, (state) => {
     renewMarks(id);
