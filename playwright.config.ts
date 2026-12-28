@@ -31,6 +31,7 @@ export default defineConfig({
       testMatch: [
         "backgroundImage.spec.ts",
         "combinedDiffActiveFile.spec.ts",
+        "commitMessageFocus.spec.ts",
         "commitMessageGuide.spec.ts",
         "consoleShowAsJson.spec.ts",
         "commitTreeScrollbar.spec.ts",

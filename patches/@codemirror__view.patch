@@ -1,5 +1,5 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index a16387f46d565aa3716de5650757b6d593683207..48b5294b7e177305001b47fd508f43121713f74d 100644
+index a16387f46d565aa3716de5650757b6d593683207..4cca20de6b84ea0af4b10139b353d4a8aecad6aa 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
 @@ -3103,7 +3103,16 @@ class DocView {
@@ -40,6 +40,15 @@ index a16387f46d565aa3716de5650757b6d593683207..48b5294b7e177305001b47fd508f4312
          if (view.inputState.androidSelection > -1) {
              view.inputState.androidSelectionNeedsFlush = true;
              return;
+@@ -3234,7 +3257,7 @@ class DocView {
+         let { view } = this, cursor = view.state.selection.main;
+         let sel = getSelection(view.root);
+         let { anchorNode, anchorOffset } = view.observer.selectionRange;
+-        if (!sel || !cursor.empty || !cursor.assoc || !sel.modify)
++        if (!sel || !cursor.empty || !cursor.assoc || !sel.modify || view.root.activeElement != view.contentDOM)
+             return;
+         let line = this.lineAt(cursor.head, cursor.assoc);
+         if (!line)
 @@ -4131,7 +4154,7 @@ class DOMReader {
                      if (tile && !tile.parent)
                          break;
@@ -334,7 +343,7 @@ index a16387f46d565aa3716de5650757b6d593683207..48b5294b7e177305001b47fd508f4312
          if (update.geometryChanged) {
              let min = (this.view.contentHeight / this.view.scaleY) + "px";
 diff --git a/dist/index.js b/dist/index.js
-index 66dd7d59910ead8521b4f287baa4d51b0ae2632b..ac7457351b2b69f1b377ec61619cc86ae4f9191e 100644
+index 66dd7d59910ead8521b4f287baa4d51b0ae2632b..355b122b2a721d395ddb95c60b814f47f21eef82 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -3099,7 +3099,16 @@ class DocView {
@@ -375,6 +384,15 @@ index 66dd7d59910ead8521b4f287baa4d51b0ae2632b..ac7457351b2b69f1b377ec61619cc86a
          if (view.inputState.androidSelection > -1) {
              view.inputState.androidSelectionNeedsFlush = true;
              return;
+@@ -3230,7 +3253,7 @@ class DocView {
+         let { view } = this, cursor = view.state.selection.main;
+         let sel = getSelection(view.root);
+         let { anchorNode, anchorOffset } = view.observer.selectionRange;
+-        if (!sel || !cursor.empty || !cursor.assoc || !sel.modify)
++        if (!sel || !cursor.empty || !cursor.assoc || !sel.modify || view.root.activeElement != view.contentDOM)
+             return;
+         let line = this.lineAt(cursor.head, cursor.assoc);
+         if (!line)
 @@ -4127,7 +4150,7 @@ class DOMReader {
                      if (tile && !tile.parent)
                          break;
