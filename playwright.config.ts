@@ -30,6 +30,7 @@ export default defineConfig({
       name: "webkit",
       testMatch: [
         "backgroundImage.spec.ts",
+        "commitMessageFocus.spec.ts",
         "commitMessageGuide.spec.ts",
         "commitTreeScrollbar.spec.ts",
         "paneHighlightDrag.spec.ts",
