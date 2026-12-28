@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import { activateDiffLsp } from "./editor/lsp";
+import { activateDiffUsages } from "./features/code-insight/diffUsages";
 import { installLocaleSync } from "./features/app/locale";
 import { installMenuBridge } from "./features/app/menuBridge";
 import { installTouchBar } from "./features/app/touchBar";
@@ -22,6 +23,7 @@ export function bootDiffWindow(parent: string): ComponentType {
     ["menu", installMenuBridge],
     ["touchBar", installTouchBar],
     ["lsp", activateDiffLsp],
+    ["usages", activateDiffUsages],
     ["vcs", vcs],
     ["diff", () => activateDiffWindow(parent)],
   ]);

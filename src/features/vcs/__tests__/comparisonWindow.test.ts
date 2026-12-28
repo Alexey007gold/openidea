@@ -36,7 +36,7 @@ it("hands Jump to Source to the project window's editor", async () => {
     expect(emitted).toHaveBeenCalledWith(
       expect.objectContaining({
         event: "openidea://diff/open-source",
-        payload: { path: "/repo/app/src/a.ts", options },
+        payload: { path: "/repo/app/src/a.ts", options, from: "/repo/app/src/a.ts" },
       }),
     );
     expect(editorService().openInput).toBe(local.openInput);
@@ -59,7 +59,9 @@ it("hands over files of every folder of a workspace project", async () => {
     await editorService().openFile("/repo/lib/src/b.ts", options);
 
     expect(local.openFile).not.toHaveBeenCalled();
-    expect(emitted).toHaveBeenCalledWith(expect.objectContaining({ payload: { path: "/repo/lib/src/b.ts", options } }));
+    expect(emitted).toHaveBeenCalledWith(
+      expect.objectContaining({ payload: { path: "/repo/lib/src/b.ts", options, from: "/repo/lib/src/b.ts" } }),
+    );
   } finally {
     stop();
   }

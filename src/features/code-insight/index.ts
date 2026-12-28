@@ -3,7 +3,7 @@
  * type hierarchies, and language server status. Editor-side LSP features live
  * in `editor/lsp`; the two talk only through actions.
  */
-import { lazyWhen, lazyComponent } from "@/ui";
+import { lazyComponent } from "@/ui";
 import { alsoInDiff } from "@/editor/lsp/lsp";
 import { forgetInheritanceGraph } from "@/editor/navigation/inheritanceGraph";
 import { registerActions } from "@/platform/actions";
@@ -23,6 +23,7 @@ import { clearProblems, installProblemsEvents, problemsReport, useProblems } fro
 import { installProblemDecorations } from "./decorations";
 import { useProblemsHeaderMenu } from "./problemsViewState";
 import { canExportUsages, exportUsagesToTextFile } from "./usagesExport";
+import { EDITOR_WHEN, registerUsagesPopup, showUsagesAction } from "./diffUsages";
 import { FindUsagesSettingsOverlay, openFindUsagesSettings } from "./FindUsagesDialog";
 import {
   findUsages,
@@ -31,9 +32,7 @@ import {
   rerunRecentUsages,
   resetUsages,
   showUsageResults,
-  showUsagesPopup,
   usagesTreeActions,
-  useUsagesPopup,
 } from "./usages";
 import { viewContext, type CaretContext } from "./ipc";
 import { showBytecode } from "./bytecode";
@@ -51,15 +50,8 @@ const UsagesView = lazyComponent(() => import("./UsagesView").then((m) => m.Usag
 const ProblemsTabs = lazyComponent(() => import("./ProblemsView").then((m) => m.ProblemsTabs));
 const ProblemsView = lazyComponent(() => import("./ProblemsView").then((m) => m.ProblemsView));
 
-const UsagesPopup = lazyWhen(
-  () => useUsagesPopup((s) => s.open),
-  () => import("./UsagesPopup").then((m) => m.UsagesPopup),
-);
-
 const HierarchyTabs = lazyComponent(() => import("./HierarchyView").then((m) => m.HierarchyTabs));
 const HierarchyView = lazyComponent(() => import("./HierarchyView").then((m) => m.HierarchyView));
-
-const EDITOR_WHEN = "textEditorActive && (editorFocus || !toolWindowFocus) && !embeddedEditorFocus";
 
 /** Recent Find Usages: IDEA's list of the last searches; the chosen one runs again in the tool window. */
 function showRecentUsages() {
@@ -171,7 +163,7 @@ export function activate(): () => void {
       component: ServerStatus,
       title: "Language Services",
     }),
-    registerOverlay({ id: "code-insight.usagesPopup", component: UsagesPopup }),
+    registerUsagesPopup(),
     registerOverlay({ id: "code-insight.findUsagesSettings", component: FindUsagesSettingsOverlay }),
     registerActions([
       alsoInDiff(
@@ -184,16 +176,7 @@ export function activate(): () => void {
         },
         (view) => findUsages(viewContext(view)),
       ),
-      alsoInDiff(
-        {
-          id: "find.showUsages",
-          title: "Show Usages",
-          category: "Find",
-          when: `${EDITOR_WHEN} || usagesWidenable`,
-          run: () => showUsagesPopup(),
-        },
-        (view) => showUsagesPopup(viewContext(view)),
-      ),
+      showUsagesAction(),
       {
         id: "find.recentUsages",
         title: "Recent Find Usages",

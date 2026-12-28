@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import { activateDiffLsp } from "./editor/lsp";
+import { activateDiffUsages } from "./features/code-insight/diffUsages";
 import { activate as editor } from "./editor/core";
 import { confirmLeave } from "./features/app/closeGuard";
 import { installLocaleSync } from "./features/app/locale";
@@ -25,6 +26,7 @@ export function bootComparisonWindow(parent: string): ComponentType {
     ["touchBar", installTouchBar],
     ["editor", editor],
     ["lsp", activateDiffLsp],
+    ["usages", activateDiffUsages],
     ["vcs", vcs],
     ["comparison", () => activateComparisonWindow(parent, (project) => confirmLeave(undefined, project))],
   ]);

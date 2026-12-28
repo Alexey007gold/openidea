@@ -102,7 +102,7 @@ function showCaption(caption: string) {
 
 /** Hands `path` to the project window's editor, which owns the project's documents and tabs. */
 export function openSource(parent: string, path: string, options?: OpenOptions) {
-  return emitTo(parent, OPEN_SOURCE, { path, options });
+  return emitTo(parent, OPEN_SOURCE, { path, options, from: useDiff.getState().data?.path ?? path });
 }
 
 export function showCommitInProject(parent: string, commit: { id: string; path: string; file: string }) {
@@ -356,9 +356,9 @@ export function installDiffEditorHost(): () => void {
   };
   const native = getCurrentWindow();
   void native
-    .listen<{ path: string; options?: OpenOptions }>(OPEN_SOURCE, ({ payload }) => {
-      const folder = projectFolder(useProject.getState().project, payload.path);
-      if (folder && payload.path.startsWith(`${folder.root}/`)) {
+    .listen<{ path: string; options?: OpenOptions; from: string }>(OPEN_SOURCE, ({ payload }) => {
+      const folder = projectFolder(useProject.getState().project, payload.from);
+      if (folder && payload.from.startsWith(`${folder.root}/`)) {
         void editorService()
           .openFile(payload.path, payload.options)
           .then(() => native.setFocus());

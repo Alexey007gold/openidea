@@ -3,7 +3,8 @@ import { clearMocks, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { afterEach, expect, it, vi } from "vitest";
 import { setMachineRoute } from "@/platform/tauriCore";
 import { executeAction } from "@/platform/actions";
-import { registerFontZoomSurface } from "@/workbench/contributions";
+import { useProject } from "@/platform/project";
+import { provideEditorService, registerFontZoomSurface } from "@/workbench/contributions";
 import { activateDiffWindow, installDiffEditorHost, showDiffWindow } from "../DiffWindow";
 import { chainNeighbour, diffInput, onDiffWindowInput, openDiff, withChain, workingDiffData } from "../diffInput";
 import { setAllInOneDiff } from "../allInOneDiff";
@@ -228,5 +229,24 @@ it("hands a diff window's shown diff to the project window's changes trees", asy
   } finally {
     stop();
     off();
+  }
+});
+
+it("opens a library class a diff window navigates to, outside the project folder", async () => {
+  mockWindows("main");
+  mockIPC(() => null, { shouldMockEvents: true });
+  useProject.setState({ project: { name: "repo", root: "/repo" } as never });
+  const openFile = vi.fn(async () => {});
+  provideEditorService({ openFile } as never);
+  const stop = installDiffEditorHost();
+  const library = "jdt://contents/dtos.jar/demo/Dto.java";
+  try {
+    await vi.waitFor(async () => {
+      await emit("openidea://diff/open-source", { path: library, from: "/repo/a.ts" });
+      expect(openFile).toHaveBeenCalledWith(library, undefined);
+    });
+  } finally {
+    stop();
+    useProject.setState({ project: null });
   }
 });

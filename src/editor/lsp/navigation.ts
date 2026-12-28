@@ -132,7 +132,7 @@ import { enclosingType } from "@/editor/navigation/lineMarkers";
 import { isPythonPath, projectPythonHierarchy, pythonImplementationTargets } from "@/editor/navigation/pythonHierarchy";
 import { importBindings } from "@/editor/navigation/inheritanceGraph";
 import { editorPrefs } from "@/platform/editorSettings";
-import { isVirtualUri, virtualContainer } from "@/platform/virtualDocs";
+import { gitRevisionOf, isVirtualUri, virtualContainer } from "@/platform/virtualDocs";
 import { isAddCaretGesture, isRectangularSelectionGesture } from "@/editor/core/cm/multiCaret";
 import { dispatchMouseShortcut, shortcutLabel } from "@/platform/keymap";
 import { usePlatform } from "@/platform/platformInfo";
@@ -606,6 +606,18 @@ async function onDeclarationName(view: EditorView, offset: number): Promise<bool
   const pos = offsetToPos(view.state.doc, offset);
   const at = await structure.nodeAt(doc.doc, { start: pos, end: pos }).catch(() => null);
   return isDeclarationName(at);
+}
+
+/** A revision pane's declaration answers with itself as the working copy has it. */
+async function onOwnRevisionDeclaration(
+  view: EditorView,
+  offset: number,
+  path: string,
+  targets: readonly DeclarationTarget[],
+): Promise<boolean> {
+  const revision = gitRevisionOf(path);
+  if (!revision || !targets.length || targets.some((t) => t.path !== revision.path)) return false;
+  return onDeclarationName(view, offset);
 }
 
 /** Whether the caret is on a function call, not a declaration whose self-target is legitimate. */
@@ -1319,7 +1331,11 @@ async function gotoResolved(
   }
   // IDEA: ⌘B on a declaration shows its usages — also when a plugin adds targets of its own,
   // such as a MyBatis mapper method's XML statement (#1745), which its gutter icon still reaches.
-  if (kind === "definition" && locs.some((l) => isSelfTarget([l], doc.path, pos))) {
+  const onItself =
+    kind === "definition" &&
+    (locs.some((l) => isSelfTarget([l], doc.path, pos)) ||
+      (await onOwnRevisionDeclaration(view, offset, doc.path, locs)));
+  if (onItself) {
     // An imported name is not the declaration it means: when the server points at the import
     // itself (it analyses one root and cannot see the dependency project), the import names
     // the module the declaration lives in. Prefer that module — the bare name alone matches

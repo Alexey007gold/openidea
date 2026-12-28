@@ -599,6 +599,25 @@ describe("navigation wiring", () => {
     expect(openFile).not.toHaveBeenCalled();
   });
 
+  it("shows usages for a revision pane's declaration that answers with its working copy", async () => {
+    const working = "/p/OrderService.ts";
+    const json = JSON.stringify({ repo: "/p", revision: "HEAD", path: working });
+    const uri = `git-revision:${Array.from(new TextEncoder().encode(json), (b) => b.toString(16).padStart(2, "0")).join("")}/OrderService.ts`;
+    cmd.lspGoto.mockReturnValueOnce(ok([{ path: working, range: r(5, 4, 9) }]));
+    cmd.syntaxNodeAt.mockReturnValueOnce(
+      ok({
+        node: node("identifier", r(0, 9, 14), "name"),
+        ancestors: [node("function_declaration", r(0, 0, 20))],
+      }),
+    );
+    const view = editor("function total() {}\n", "typescript", 11, uri);
+    executeAction.mockClear();
+    openFile.mockClear();
+    await gotoTargets(view, "definition");
+    expect(executeAction).toHaveBeenCalledWith("find.showUsages");
+    expect(openFile).not.toHaveBeenCalled();
+  });
+
   it("keeps clangd's original self target when the local index has no better answer", async () => {
     const { view, path, range, at } = clangCall("c");
     cmd.lspGoto.mockReturnValueOnce(ok([{ path, range }]));

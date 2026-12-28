@@ -3,11 +3,13 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const steps = vi.hoisted(() => [] as Array<[string, () => unknown]>);
 const activateDiffLsp = vi.hoisted(() => () => () => {});
+const activateDiffUsages = vi.hoisted(() => () => () => {});
 
 vi.mock("./windowBoot", () => ({
   activateList: (_window: string, list: Array<[string, () => unknown]>) => steps.push(...list),
 }));
 vi.mock("./editor/lsp", () => ({ activateDiffLsp }));
+vi.mock("./features/code-insight/diffUsages", () => ({ activateDiffUsages }));
 vi.mock("./platform/keymap", async (original) => ({
   ...(await original<typeof import("./platform/keymap")>()),
   installKeyboardDispatcher: () => {},
@@ -42,6 +44,7 @@ describe("windows showing diffs", () => {
     (name) => {
       boots[name]("main");
       expect(steps.map(([, run]) => run)).toContain(activateDiffLsp);
+      expect(steps.map(([, run]) => run)).toContain(activateDiffUsages);
     },
   );
 
