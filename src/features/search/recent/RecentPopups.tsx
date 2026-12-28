@@ -14,6 +14,7 @@ import { editorsFor, getNavigationHistory } from "@/editor/api";
 import { call, commands, type OutlineItem } from "@/platform/ipc";
 import { monoFontFamily } from "@/platform/fonts";
 import { shortcutLabel } from "@/platform/keymap";
+import { auxiliaryWindow } from "@/platform/auxWindow";
 import { useProject } from "@/platform/project";
 import { materializedLibraryContainer, useLibrarySourceOrigins } from "@/platform/libraryOrigin";
 import { isVirtualUri, virtualContainer } from "@/platform/virtualDocs";
@@ -216,7 +217,11 @@ function RecentFilesDialog() {
   }, [paths, tabs, switcher, listedKinds, removed, query, root, labelled, edited, editedOnly, originVersion]);
   const sharedNames = useMemo(() => sharedFileNames(files), [files]);
   const fileRows = useMemo(() => files.map((f) => ({ ...f, key: f.path })), [files]);
-  const tools = useMemo(() => switcherToolWindows(toolWindows.values(), !!root, query), [toolWindows, root, query]);
+  const workbench = auxiliaryWindow()?.kind !== "diff";
+  const tools = useMemo(
+    () => (workbench ? switcherToolWindows(toolWindows.values(), !!root, query) : []),
+    [workbench, toolWindows, root, query],
+  );
   const fIndex = files.length
     ? Math.min(fileIndex ?? initialFileIndex(files, activePath, query), files.length - 1)
     : -1;
@@ -432,34 +437,36 @@ function RecentFilesDialog() {
         data-autofocus={switcher ? "" : undefined}
         onKeyDown={switcher ? onKeyDown : undefined}
       >
-        <div className={styles.tools}>
-          <List
-            items={tools}
-            getKey={(t) => t.tw.id}
-            activeIndex={effectiveColumn === "tools" ? tIndex : -1}
-            onActiveChange={(i) => {
-              setFileSelection(SINGLE_FIRST);
-              setToolIndex(i);
-              setColumn("tools");
-            }}
-            onActivate={(t) => openTool(t.tw)}
-            focusable={false}
-            aria-label="Tool windows"
-            renderItem={(t) => <ToolRow tw={t.tw} title={t.title} indices={t.indices} />}
-          />
-          {!switcher && (
-            <button
-              type="button"
-              className={styles.locationsLink}
-              onClick={() => afterClose(() => showRecentPopup("locations"))}
-            >
-              <span className={styles.name}>
-                <T>Recent Locations</T>
-              </span>
-              {locationsShortcut && <span className={styles.shortcut}>{locationsShortcut}</span>}
-            </button>
-          )}
-        </div>
+        {workbench && (
+          <div className={styles.tools}>
+            <List
+              items={tools}
+              getKey={(t) => t.tw.id}
+              activeIndex={effectiveColumn === "tools" ? tIndex : -1}
+              onActiveChange={(i) => {
+                setFileSelection(SINGLE_FIRST);
+                setToolIndex(i);
+                setColumn("tools");
+              }}
+              onActivate={(t) => openTool(t.tw)}
+              focusable={false}
+              aria-label="Tool windows"
+              renderItem={(t) => <ToolRow tw={t.tw} title={t.title} indices={t.indices} />}
+            />
+            {!switcher && (
+              <button
+                type="button"
+                className={styles.locationsLink}
+                onClick={() => afterClose(() => showRecentPopup("locations"))}
+              >
+                <span className={styles.name}>
+                  <T>Recent Locations</T>
+                </span>
+                {locationsShortcut && <span className={styles.shortcut}>{locationsShortcut}</span>}
+              </button>
+            )}
+          </div>
+        )}
         <div className={styles.files}>
           <List
             items={files}

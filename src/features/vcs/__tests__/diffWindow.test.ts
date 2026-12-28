@@ -2,7 +2,7 @@ import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { afterEach, expect, it, vi } from "vitest";
 import { setMachineRoute } from "@/platform/tauriCore";
-import { executeAction } from "@/platform/actions";
+import { executeAction, registerAction } from "@/platform/actions";
 import { useProject } from "@/platform/project";
 import { provideEditorService, registerFontZoomSurface } from "@/workbench/contributions";
 import { activateDiffWindow, installDiffEditorHost, showDiffWindow } from "../DiffWindow";
@@ -248,5 +248,23 @@ it("opens a library class a diff window navigates to, outside the project folder
   } finally {
     stop();
     useProject.setState({ project: null });
+  }
+});
+
+it("opens a diff window's search results in the project window's Find tool window", async () => {
+  mockWindows("main");
+  mockIPC(() => null, { shouldMockEvents: true });
+  const run = vi.fn();
+  const unregister = registerAction({ id: "find.openInFindWindow", title: "Open", category: "Find", run });
+  const stop = installDiffEditorHost();
+  const request = { query: { pattern: "Order" }, title: "Order" };
+  try {
+    await vi.waitFor(async () => {
+      await emit("openidea://search/open-find-window", request);
+      expect(run).toHaveBeenCalledWith(expect.objectContaining({ arg: request }));
+    });
+  } finally {
+    stop();
+    unregister();
   }
 });

@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import { activateDiffLsp } from "./editor/lsp";
 import { activateDiffUsages } from "./features/code-insight/diffUsages";
+import { registerSearchPopups } from "./features/search/popups";
 import { installLocaleSync } from "./features/app/locale";
 import { installMenuBridge } from "./features/app/menuBridge";
 import { installTouchBar } from "./features/app/touchBar";
@@ -24,6 +25,7 @@ export function bootDiffWindow(parent: string): ComponentType {
     ["touchBar", installTouchBar],
     ["lsp", activateDiffLsp],
     ["usages", activateDiffUsages],
+    ["search", registerSearchPopups],
     ["vcs", vcs],
     ["diff", () => activateDiffWindow(parent)],
   ]);

@@ -171,3 +171,5 @@ export function findCustomScope(name: string): CustomScope | null {
 
 /** Action that opens the scope editor (registered by the search feature); `arg`: `{ select?: string }`. */
 export const EDIT_SCOPES_ACTION = "search.editScopes";
+export const OPEN_FIND_WINDOW_EVENT = "openidea://search/open-find-window";
+export const OPEN_FIND_WINDOW_ACTION = "find.openInFindWindow";

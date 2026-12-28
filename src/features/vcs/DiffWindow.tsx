@@ -20,6 +20,7 @@ import { installDiffWindowSave } from "./diffWindowSave";
 import { installInclusionSync } from "./inclusionSync";
 import { hasMachineRoute } from "@/platform/tauriCore";
 import { restoreRemote } from "@/platform/remote";
+import { OPEN_FIND_WINDOW_ACTION, OPEN_FIND_WINDOW_EVENT } from "@/platform/search";
 import { usePlatform } from "@/platform/platformInfo";
 import { Spinner, T, isPopupOpen, lazyComponent } from "@/ui";
 import { ask, showError } from "@/workbench/messages";
@@ -308,8 +309,7 @@ export function activateDiffWindow(parent: string): () => void {
     await restoreRemote();
     const project = await commands.projectCurrent();
     if (!project) throw new Error(tx("The diff’s project is no longer open"));
-    // Settings only: restoring the project's editor session here would overwrite the main window's tabs.
-    useProject.setState({ settings: project.settings });
+    useProject.setState({ project, settings: project.settings });
     const roots = await call(commands.vcsRoots());
     useVcs.setState({
       available: roots.length > 0,
@@ -363,6 +363,11 @@ export function installDiffEditorHost(): () => void {
           .openFile(payload.path, payload.options)
           .then(() => native.setFocus());
       }
+    })
+    .then(keep);
+  void native
+    .listen<{ query: unknown }>(OPEN_FIND_WINDOW_EVENT, ({ payload }) => {
+      void native.setFocus().then(() => executeAction(OPEN_FIND_WINDOW_ACTION, payload));
     })
     .then(keep);
   void native.listen<DiffData>(SHOWN_DIFF, ({ payload }) => diffWindowShows(payload)).then(keep);

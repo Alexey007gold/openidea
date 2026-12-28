@@ -2,7 +2,7 @@ import { afterEach, expect, it } from "vitest";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { _setActiveEditor, type TextEditorHandle } from "@/editor/api";
-import { searchSelectionText } from "../index";
+import { searchSelectionText } from "../popups";
 
 const views: EditorView[] = [];
 const view = (doc: string, from: number, to: number) => {
