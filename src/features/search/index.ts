@@ -90,6 +90,14 @@ function pageSelectionText(): string | null {
   return selection.toString().trim() || null;
 }
 
+/** What was typed in the open Find in Files or Recent popup: the next search starts with it. */
+function popupQuery(): string | null {
+  const find = useFindPopup.getState();
+  if (find.open) return queryOf(find.pattern);
+  const recent = useRecentPopup.getState();
+  return recent.open ? queryOf(recent.query) : null;
+}
+
 /**
  * The single-line selection a search starts from: text selected on the page, else the focused
  * editor's (a Find in Files preview, a diff pane), else the active editor's, as IDEA reads it from
@@ -212,8 +220,9 @@ const useFileStructureOpen = () => useFileStructurePopup((s) => s.open);
 
 export function activate(): void | (() => void) {
   const se = (tab: Parameters<typeof showSearchEverywhere>[0]) => () => {
+    const query = popupQuery() ?? searchSelectionText() ?? undefined;
     closeAllPopups("everywhere");
-    showSearchEverywhere(tab, { query: searchSelectionText() ?? undefined });
+    showSearchEverywhere(tab, { query });
   };
 
   // Each plugin's Search Everywhere category gets its own action: tabs follow the enabled
@@ -492,8 +501,11 @@ export function activate(): void | (() => void) {
         keywords: ["grep", "search in path"],
         when: "projectOpen",
         run: ({ arg, ctx }) => {
+          const everywhere = useSearchEverywhere.getState();
+          const recent = useRecentPopup.getState();
+          const typed = queryOf(everywhere.open ? everywhere.query : recent.open ? recent.query : "");
           closeAllPopups("find");
-          showFindPopup(false, { ...parseFindArg(arg, ctx), selection: searchSelectionText() });
+          showFindPopup(false, { ...parseFindArg(arg, ctx), selection: typed ?? searchSelectionText() });
         },
       },
       {

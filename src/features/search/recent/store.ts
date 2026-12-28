@@ -13,6 +13,8 @@ interface RecentPopupState {
   switcher: boolean;
   /** Net ⌃⇥ / ⌃⇧⇥ presses since the switcher opened. */
   step: number;
+  /** The open popup's speed search text. */
+  query: string;
 }
 
 export const useRecentPopup = create<RecentPopupState>(() => ({
@@ -22,6 +24,7 @@ export const useRecentPopup = create<RecentPopupState>(() => ({
   session: 0,
   switcher: false,
   step: 0,
+  query: "",
 }));
 
 export function showRecentPopup(kind: RecentPopupKind) {
