@@ -240,6 +240,26 @@ describe("ProjectPopup", () => {
     expect(openRecent).toHaveBeenLastCalledWith(exampleWeb, null);
   });
 
+  it("puts the cursor on the best match even below a weaker open project", async () => {
+    open = [{ name: "my-api-tools", root: "/w/my-api-tools", current: true, remote: null }];
+    groups = [];
+    recent = [project("my-api-tools", 9), project("api", 5)];
+    const anchor = createRef<HTMLButtonElement>();
+    render(
+      <>
+        <button ref={anchor} />
+        <ProjectPopup anchor={anchor} onClose={() => {}} />
+      </>,
+    );
+    await screen.findByText("Open Projects");
+    await screen.findByText("Recent Projects");
+    const list = screen.getByRole("listbox");
+    for (const key of "api") fireEvent.keyDown(list, { key });
+    expect(within(list).getByRole("option", { selected: true }).textContent).toContain("/w/api");
+    fireEvent.keyDown(list, { key: "Enter" });
+    expect(openRecent).toHaveBeenLastCalledWith(expect.objectContaining({ path: "/w/api" }), null);
+  });
+
   it("keeps local and remote projects in a flat recency-ordered list with remote badges", async () => {
     const sshA = { kind: "ssh", config: "devbox" } as const;
     const sshB = { kind: "ssh", config: "mbp" } as const;

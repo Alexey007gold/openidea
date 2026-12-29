@@ -72,12 +72,12 @@ export function ProjectPopup({ anchor, onClose }: ProjectPopupProps) {
   const home = useRecent((s) => s.home);
   const openProjects = useOpenProjects();
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const phone = useFormFactor((s) => s.formFactor === "phone");
   const canClose = !!import.meta.env.VITE_OPENIDEA_PHONE && phoneServes("mobile_close_project");
 
-  const entries = useMemo<Entry[]>(() => {
+  const { entries, top } = useMemo(() => {
     const groups = groupProjects(recent, openProjects);
     const open = filterRecent(groups.open, query, home).map((m) => ({
       kind: "project" as const,
@@ -86,9 +86,12 @@ export function ProjectPopup({ anchor, onClose }: ProjectPopupProps) {
     }));
     const rest = filterRecent(groups.recent, query, home).map((m) => ({ kind: "project" as const, open: false, m }));
     const acts = query ? [] : ACTIONS.filter((a) => actions.has(a.id)).map((a) => ({ kind: "action" as const, ...a }));
-    return [...acts, ...open, ...rest];
+    const list: Entry[] = [...acts, ...open, ...rest];
+    const best = query ? filterRecent([...groups.open, ...groups.recent], query, home)[0]?.project.path : undefined;
+    const index = list.findIndex((e) => e.kind === "project" && e.m.project.path === best);
+    return { entries: list, top: Math.max(0, index) };
   }, [actions, recent, home, openProjects, query]);
-  const current = Math.min(active, entries.length - 1);
+  const current = Math.min(active ?? top, entries.length - 1);
 
   useEffect(() => {
     listRef.current?.querySelector(`[data-index="${current}"]`)?.scrollIntoView({ block: "nearest" });
@@ -125,12 +128,12 @@ export function ProjectPopup({ anchor, onClose }: ProjectPopupProps) {
       e.preventDefault();
       e.stopPropagation();
       setQuery("");
-      setActive(0);
+      setActive(null);
     } else if (editing) return;
     else if (e.key === "Backspace" && query) {
       e.preventDefault();
       setQuery((q) => (e.metaKey ? "" : q.slice(0, -1)));
-      setActive(0);
+      setActive(null);
     } else if (e.key === "Delete" || (e.key === "Backspace" && e.metaKey)) {
       const entry = entries[current];
       if (entry?.kind === "project" && !entry.open) {
@@ -141,7 +144,7 @@ export function ProjectPopup({ anchor, onClose }: ProjectPopupProps) {
       e.preventDefault();
       const ch = e.key;
       setQuery((q) => q + ch);
-      setActive(0);
+      setActive(null);
     }
   };
 
@@ -158,7 +161,7 @@ export function ProjectPopup({ anchor, onClose }: ProjectPopupProps) {
           aria-label="Search projects"
           onChange={(value) => {
             setQuery(value);
-            setActive(0);
+            setActive(null);
           }}
           onKeyDown={onKeyDown}
         />
