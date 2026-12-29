@@ -21,6 +21,7 @@ vi.mock("@/platform/ipc", async (original) => {
 });
 import { GitMergeDiff } from "../GitMergeDiff";
 import { focusedDiffNavigator } from "../diffNavigator";
+import { getContext } from "@/platform/context";
 const LINES = Array.from({ length: 10 }, (_, i) => `const line${i} = ${i};`);
 const input = (path: string) => ({
   kind: "git-merge-diff",
@@ -111,14 +112,22 @@ describe("historical merge comparison", () => {
     };
     expect(middle()).toBe(2);
     expect(container.contains(document.activeElement)).toBe(false);
+    const greyed = () =>
+      ["Previous Difference", "Next Difference"].map((name) =>
+        screen.getByRole("button", { name }).hasAttribute("disabled"),
+      );
+    expect(greyed()).toEqual([true, false]);
     fireEvent.click(screen.getByRole("button", { name: /Next Difference/ }));
     expect(screen.getByRole("status").textContent).toBe("2 of 2 differences");
+    expect(greyed()).toEqual([false, true]);
     expect(middle()).toBe(8);
     fireEvent.focus(container.querySelector(".cm-content")!);
+    expect([getContext().diffPrevDifference, getContext().diffNextDifference]).toEqual([true, false]);
     act(() => focusedDiffNavigator()!.prev());
     expect(screen.getByRole("status").textContent).toBe("1 of 2 differences");
     expect(middle()).toBe(2);
     unmount();
     expect(focusedDiffNavigator()).toBeNull();
+    expect([getContext().diffPrevDifference, getContext().diffNextDifference]).toEqual([undefined, undefined]);
   });
 });

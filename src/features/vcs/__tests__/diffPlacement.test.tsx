@@ -12,7 +12,7 @@ import { onActionExecuted, registerAction } from "@/platform/actions";
 import { useProject } from "@/platform/project";
 import { ContextMenuHost } from "@/ui";
 import { allInOneDiff, setAllInOneDiff } from "../allInOneDiff";
-import { diffInput, type DiffData } from "../diffInput";
+import { diffInput, type DiffData, withChain } from "../diffInput";
 
 const mocks = vi.hoisted(() => ({
   aux: null as { kind: "diff" | "settings" | "comparison" | "editor" | "toolwindow"; parent: string } | null,
@@ -283,5 +283,19 @@ describe("Diff placement settings menu", () => {
     await waitFor(() => expect(mocks.showDiffWindow).toHaveBeenCalledOnce());
     expect(mocks.settingsSet).toHaveBeenCalledExactlyOnceWith("global", "vcs.diffAsEditorTab", "false");
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [0, [true, false]],
+    [1, [false, true]],
+  ])("greys out the StagingDiff difference arrow with no change or file that way at index %i", (index, greyed) => {
+    const chain = [stagingData, { ...stagingData, path: "/p/b.ts" }];
+    const mounted = render(<StagingDiff input={diffInput(withChain(chain, index))} onClose={vi.fn()} />);
+    const buttons = ["Previous Difference", "Next Difference"].map((name) => screen.getByRole("button", { name }));
+    expect(buttons.map((b) => b.hasAttribute("disabled"))).toEqual(greyed);
+    fireEvent.focus(screen.getByRole("toolbar"));
+    expect([getContext().diffPrevDifference, getContext().diffNextDifference]).toEqual(greyed.map((g) => !g));
+    mounted.unmount();
+    expect([getContext().diffPrevDifference, getContext().diffNextDifference]).toEqual([undefined, undefined]);
   });
 });

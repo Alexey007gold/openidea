@@ -64,9 +64,10 @@ export function ThreePaneViewer({
     },
     [model, reveal],
   );
+  const stepTarget = (dir: 1 | -1) => (selected < 0 && dir === -1 ? changes.length - 1 : selected + dir);
+  const canStep = (dir: 1 | -1) => stepTarget(dir) >= 0 && stepTarget(dir) < changes.length;
   const step = (dir: 1 | -1) => {
-    const index = selected < 0 && dir === -1 ? changes.length - 1 : selected + dir;
-    if (index >= 0 && index < changes.length) reveal(index);
+    if (canStep(dir)) reveal(stepTarget(dir));
   };
 
   // When a neighbouring tab closes the editor area focuses this tab's host.
@@ -116,7 +117,16 @@ export function ThreePaneViewer({
     if (focusedDiffNavigator() !== navigator.current) return;
     setFocusedDiffNavigator(null);
     setContext("diffEditorFocus", false);
+    setContext("diffPrevDifference", undefined);
+    setContext("diffNextDifference", undefined);
   };
+  const publishDifferences = () => {
+    setContext("diffPrevDifference", canStep(-1));
+    setContext("diffNextDifference", canStep(1));
+  };
+  useEffect(() => {
+    if (focusedDiffNavigator() === navigator.current) publishDifferences();
+  });
   useEffect(() => clearFocus, []);
 
   return (
@@ -143,6 +153,7 @@ export function ThreePaneViewer({
       onFocusCapture={() => {
         setFocusedDiffNavigator(navigator.current);
         setContext("diffEditorFocus", true);
+        publishDifferences();
       }}
       onBlurCapture={(event) => {
         if (!root.current?.contains(event.relatedTarget as Node | null)) clearFocus();
@@ -154,7 +165,7 @@ export function ThreePaneViewer({
           title="Previous Difference"
           shortcut={shortcutLabel("diff.prevDifference")}
           size="small"
-          disabled={changes.length === 0}
+          disabled={!canStep(-1)}
           onClick={() => step(-1)}
         />
         <IconButton
@@ -162,7 +173,7 @@ export function ThreePaneViewer({
           title="Next Difference"
           shortcut={shortcutLabel("diff.nextDifference")}
           size="small"
-          disabled={changes.length === 0}
+          disabled={!canStep(1)}
           onClick={() => step(1)}
         />
         <span className={styles.count} role="status">
