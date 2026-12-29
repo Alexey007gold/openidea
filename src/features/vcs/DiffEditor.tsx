@@ -357,6 +357,11 @@ function restoreViewState(state: DiffViewState, side: Side, view: EditorView) {
 }
 
 /** The panes as diff viewer contributions see them. */
+function hasDifference(views: Views, side: Side, dir: 1 | -1): boolean {
+  const v = side === "a" && views.a ? views.a : views.b;
+  return !!chunkFromCaret(v, v !== views.b, dir);
+}
+
 function viewerHost(views: Views, data: DiffData, mode: DiffMode, focused: () => "a" | "b"): DiffViewerHost {
   const chunks = () => getChunks(views.b.state)?.chunks ?? [];
   const panes = (): DiffViewerPane[] =>
@@ -1103,6 +1108,15 @@ function TwoPaneDiff({
     });
   }, []);
 
+  const [differences, setDifferences] = useState({ prev: true, next: true });
+  const updateDifferences = useCallback(() => {
+    const views = viewsRef.current;
+    if (!views) return;
+    const prev = hasDifference(views, focusedSide.current, -1);
+    const next = hasDifference(views, focusedSide.current, 1);
+    setDifferences((p) => (p.prev === prev && p.next === next ? p : { prev, next }));
+  }, []);
+
   const updateChunkInfo = useCallback(
     (docChanged = false) => {
       const v = viewsRef.current?.b;
@@ -1121,8 +1135,9 @@ function TwoPaneDiff({
           : { count: chunks.length, current, moves: moves.length, whitespaceOnly },
       );
       reportChunks(v);
+      updateDifferences();
     },
-    [reportChunks],
+    [reportChunks, updateDifferences],
   );
 
   // A HEAD ↔ working file diff of a tracked change: blocks can be left out of the commit.
@@ -1236,6 +1251,7 @@ function TwoPaneDiff({
         if (primary && (u.selectionSet || u.docChanged)) updateChunkInfo(u.docChanged);
         else if (primary && (u.heightChanged || u.geometryChanged)) reportChunks(u.view);
         else if (side === indexSide && u.docChanged) queueMicrotask(() => updateChunkInfo());
+        if (!primary && u.selectionSet) updateDifferences();
         if (u.selectionSet && u.view.hasFocus) {
           const head = u.state.selection.main.head;
           const line = u.state.doc.lineAt(head);
@@ -1254,6 +1270,7 @@ function TwoPaneDiff({
       EditorView.domEventHandlers({
         focus: () => {
           focusedSide.current = side;
+          updateDifferences();
         },
         mousedown: (event, view) => {
           if (
@@ -2374,12 +2391,17 @@ function TwoPaneDiff({
   const filesCounterRef = useRef<HTMLButtonElement>(null);
   const hasPrevFile = !!chainNeighbour(input_, -1);
   const hasNextFile = !!chainNeighbour(input_, 1);
-  const publishFiles = (focused: boolean) => {
+  const canPrevDifference = differences.prev || hasPrevFile;
+  const canNextDifference = differences.next || hasNextFile;
+  const publishNavigation = (focused: boolean) => {
+    const own = focused && !fit && !onStepDifference;
     setContext("diffPrevFile", focused ? hasPrevFile : undefined);
     setContext("diffNextFile", focused ? hasNextFile : undefined);
+    setContext("diffPrevDifference", own ? canPrevDifference : undefined);
+    setContext("diffNextDifference", own ? canNextDifference : undefined);
   };
   useEffect(() => {
-    if (focusedDiffNavigator() === nav.current) publishFiles(true);
+    if (focusedDiffNavigator() === nav.current) publishNavigation(true);
   });
   const goToChange = position && input_.chain ? () => setFilesAnchor(filesCounterRef.current) : undefined;
   const showChainFile = async (entry: DiffData) => {
@@ -2725,6 +2747,8 @@ function TwoPaneDiff({
         setContext("diffEditorFocus", false);
         setContext("diffPrevFile", undefined);
         setContext("diffNextFile", undefined);
+        setContext("diffPrevDifference", undefined);
+        setContext("diffNextDifference", undefined);
       }
     },
     [],
@@ -2832,13 +2856,13 @@ function TwoPaneDiff({
       onFocusCapture={() => {
         setFocusedDiffNavigator(nav.current);
         setContext("diffEditorFocus", true);
-        publishFiles(true);
+        publishNavigation(true);
       }}
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null) && focusedDiffNavigator() === nav.current) {
           setFocusedDiffNavigator(null);
           setContext("diffEditorFocus", false);
-          publishFiles(false);
+          publishNavigation(false);
         }
       }}
     >
@@ -2853,12 +2877,14 @@ function TwoPaneDiff({
             icon="arrow-up"
             title="Previous Difference"
             shortcut={shortcutLabel("diff.prevDifference")}
+            disabled={!canPrevDifference}
             onClick={() => step(-1)}
           />
           <IconButton
             icon="arrow-down"
             title="Next Difference"
             shortcut={shortcutLabel("diff.nextDifference")}
+            disabled={!canNextDifference}
             onClick={() => step(1)}
           />
           {hasSource && (
@@ -3089,6 +3115,7 @@ function TwoPaneDiff({
                 seq={find[s]!.seq}
                 onFocus={() => {
                   focusedSide.current = s;
+                  updateDifferences();
                 }}
                 onReplaceShown={
                   editableSide(viewMode === "split" ? s : unifiedOnLeft ? "a" : "b")

@@ -211,6 +211,7 @@ export function registerCompareActions(): () => void {
       category: "Diff",
       icon: "arrow-down",
       when: "diffEditorFocus",
+      enabled: ({ ctx }) => ctx.diffNextDifference !== false,
       run: () => focusedDiffNavigator()?.next(),
     },
     {
@@ -219,6 +220,7 @@ export function registerCompareActions(): () => void {
       category: "Diff",
       icon: "arrow-up",
       when: "diffEditorFocus",
+      enabled: ({ ctx }) => ctx.diffPrevDifference !== false,
       run: () => focusedDiffNavigator()?.prev(),
     },
     ...(

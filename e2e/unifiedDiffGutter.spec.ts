@@ -63,8 +63,8 @@ test("Unified Diff keeps original and modified numbers aligned with wrapped and 
     .filter({ hasText: "Obsolete settlement rule" });
   const lineHeight = await removed.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
   expect((await removed.boundingBox())!.height).toBeGreaterThan(lineHeight * 2);
-  await toolbar.getByRole("button", { name: "Next Difference", exact: true }).click();
   await expect(toolbar).toContainText("1 of 1 differences");
+  await expect(toolbar.getByRole("button", { name: "Next Difference", exact: true })).toBeDisabled();
 });
 
 test("Unified Diff wraps old and new lines at their indent, word highlights full row height", async ({

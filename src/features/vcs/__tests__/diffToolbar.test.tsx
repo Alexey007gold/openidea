@@ -1,4 +1,4 @@
-import { registerAction } from "@/platform/actions";
+import { getAction, isActionEnabled, registerAction } from "@/platform/actions";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { EditorInput } from "@/workbench/contributions";
@@ -818,6 +818,44 @@ describe("Compare Previous / Next File buttons (#2492)", () => {
     expect([getContext().diffPrevFile, getContext().diffNextFile]).toEqual([undefined, undefined]);
   });
 
+  const differenceButtons = () => [
+    screen.getByRole("button", { name: "Previous Difference" }),
+    screen.getByRole("button", { name: "Next Difference" }),
+  ];
+  const greyed = () => differenceButtons().map((b) => b.hasAttribute("disabled"));
+
+  it.each([
+    [0, [true, false]],
+    [1, [false, false]],
+    [2, [false, true]],
+  ])("greys out the difference arrow with nowhere left to go at index %i", async (index, disabled) => {
+    render(<DiffEditor input={chained(index)} />);
+    await waitFor(() => expect(greyed()).toEqual(disabled));
+  });
+
+  it("greys out the difference actions by the caret, as the toolbar does", async () => {
+    const unregister = registerCompareActions();
+    texts.HEAD = "old\nsame\n";
+    texts.abc123 = "new\nsame\n";
+    const mounted = render(<DiffEditor input={input} />);
+    const enabled = () => ["diff.prevDifference", "diff.nextDifference"].map((id) => isActionEnabled(getAction(id)!));
+    try {
+      await waitFor(() => expect(mounted.container.querySelectorAll(".cm-editor")).toHaveLength(2));
+      const right = mounted.container.querySelectorAll<HTMLElement>(".cm-content")[1]!;
+      act(() => right.focus());
+      await waitFor(() => expect(greyed()).toEqual([true, true]));
+      expect(enabled()).toEqual([false, false]);
+      const view = EditorView.findFromDOM(right)!;
+      act(() => view.dispatch({ selection: { anchor: view.state.doc.length } }));
+      await waitFor(() => expect(greyed()).toEqual([false, true]));
+      expect(enabled()).toEqual([true, false]);
+    } finally {
+      mounted.unmount();
+      unregister();
+    }
+    expect([getContext().diffPrevDifference, getContext().diffNextDifference]).toEqual([undefined, undefined]);
+  });
+
   it("lists the change set's files from Go to Changed File", async () => {
     useVcs.setState({ root: "/p", roots: ["/p"] });
     render(<DiffEditor input={chained(0)} />);
@@ -1274,7 +1312,7 @@ describe("Diff navigation caret", () => {
     try {
       const button = await screen.findByRole("button", { name: label });
       // The diff opens at its only difference: start before or after it.
-      view().dispatch({ selection: { anchor: fromEnd ? view().state.doc.length : 0 } });
+      act(() => view().dispatch({ selection: { anchor: fromEnd ? view().state.doc.length : 0 } }));
       // A click leaves focus on the button, outside the panes.
       button.focus();
       expect(view().hasFocus).toBe(false);
@@ -1325,7 +1363,7 @@ describe("Diff navigation caret", () => {
     const { mounted, view } = await reveal("split");
     try {
       const next = await screen.findByRole("button", { name: "Next Difference" });
-      view().dispatch({ selection: { anchor: 0 } });
+      act(() => view().dispatch({ selection: { anchor: 0 } }));
       next.focus();
       expect(view().hasFocus).toBe(false);
       next.dispatchEvent(new KeyboardEvent("keydown", { key: "F7", code: "F7", bubbles: true, cancelable: true }));
@@ -1358,7 +1396,7 @@ describe("Diff navigation caret", () => {
       const host = document.querySelector<HTMLElement>("[data-editor-focus]")!;
       host.focus();
       await waitFor(() => expect(view().hasFocus).toBe(true));
-      view().dispatch({ selection: { anchor: 0 } });
+      act(() => view().dispatch({ selection: { anchor: 0 } }));
       fireEvent.keyDown(view().contentDOM, { key: "F7", code: "F7" });
       await waitFor(() => expect(view().state.doc.lineAt(view().state.selection.main.head).number).toBe(2));
     } finally {

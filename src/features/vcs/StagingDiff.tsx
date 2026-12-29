@@ -385,10 +385,13 @@ export function StagingDiff({
     if (onNeighbour) onNeighbour(next);
     else void openDiff(next, { preview: true });
   };
+  const stepTarget = (dir: 1 | -1) => (selected < 0 && dir === -1 ? changes.length - 1 : selected + dir);
+  const hasChange = (index: number) => index >= 0 && index < changes.length;
+  const canStep = (dir: 1 | -1) => hasChange(stepTarget(dir)) || !!chainNeighbour(data, dir);
   const step = (dir: 1 | -1) => {
     if (!views.current) return;
-    const index = selected < 0 && dir === -1 ? changes.length - 1 : selected + dir;
-    if (index >= 0 && index < changes.length) {
+    const index = stepTarget(dir);
+    if (hasChange(index)) {
       setPendingFile(0);
       reveal(views.current, index);
     } else if (pendingFile === dir) {
@@ -469,7 +472,16 @@ export function StagingDiff({
     if (focusedDiffNavigator() !== navigator.current) return;
     setFocusedDiffNavigator(null);
     setContext("diffEditorFocus", false);
+    setContext("diffPrevDifference", undefined);
+    setContext("diffNextDifference", undefined);
   };
+  const publishDifferences = () => {
+    setContext("diffPrevDifference", canStep(-1));
+    setContext("diffNextDifference", canStep(1));
+  };
+  useEffect(() => {
+    if (focusedDiffNavigator() === navigator.current) publishDifferences();
+  });
   useEffect(() => clearFocus, []);
   return (
     <div
@@ -479,6 +491,7 @@ export function StagingDiff({
       onFocusCapture={() => {
         setFocusedDiffNavigator(navigator.current);
         setContext("diffEditorFocus", true);
+        publishDifferences();
       }}
       onBlurCapture={(event) => {
         if (!root.current?.contains(event.relatedTarget as Node | null)) clearFocus();
@@ -490,6 +503,7 @@ export function StagingDiff({
           title="Previous Difference"
           shortcut={shortcutLabel("diff.prevDifference")}
           size="small"
+          disabled={!canStep(-1)}
           onClick={() => step(-1)}
         />
         <IconButton
@@ -497,6 +511,7 @@ export function StagingDiff({
           title="Next Difference"
           shortcut={shortcutLabel("diff.nextDifference")}
           size="small"
+          disabled={!canStep(1)}
           onClick={() => step(1)}
         />
         {data.chain && (
