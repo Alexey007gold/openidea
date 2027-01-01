@@ -16271,5 +16271,12 @@
   "Closing tag without an opening tag": "只有结束标签，没有起始标签",
   "No opening tag for '{name}'": "'{name}' 没有起始标签",
   "Start comment {# without ending #}": "起始注释 {# 没有结束 #}",
-  "End comment #} without starting {#": "结束注释 #} 没有起始 {#"
+  "End comment #} without starting {#": "结束注释 #} 没有起始 {#",
+  "Run Jest tests": "运行 Jest 测试",
+  "Jest options": "Jest 选项",
+  "Passed as --config; empty lets Jest find its configuration": "以 --config 传递；留空则由 Jest 自行查找配置",
+  "Jest": "Jest",
+  "jest.config.js": "jest.config.js",
+  "e.g. --runInBand --coverage": "例如 --runInBand --coverage",
+  "Auto uses the test script's package manager from the gutter, and npx otherwise": "自动：从边栏运行时使用测试脚本的软件包管理器，其他情况使用 npx"
 }

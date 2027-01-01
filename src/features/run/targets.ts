@@ -936,6 +936,7 @@ export function targetConfig(
     }
     case "unity-test":
       return { ...named(file.args), params: { ...file.params, filter: target.path.join(".") } };
+    case "jest":
     case "npm":
     case "bun":
     case "deno":

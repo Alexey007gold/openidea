@@ -122,6 +122,38 @@ fn node_test_scripts() {
 }
 
 #[test]
+fn jest_scripts() {
+    let dir = project(&[(
+        "package.json",
+        r#"{"scripts":{"test":"jest","test:cov":"node_modules/.bin/jest --coverage","test:esm":"node --experimental-vm-modules node_modules/jest/bin/jest.js","test:e2e":"jest --config ./test/jest-e2e.json","test:short":"jest -c ci.js","test:eq":"jest --config=x.js","test:lint":"eslint jest.config.js","ci":"jest --ci"}}"#,
+    )]);
+    let c = detect(dir.path());
+    let runner = |id: &str| find(&c, id).extras.test_runner.clone();
+    for id in ["npm:test", "npm:test:cov", "npm:test:esm"] {
+        assert_eq!(runner(id).as_deref(), Some("jest"), "{id}");
+    }
+    for id in ["npm:test:e2e", "npm:test:short", "npm:test:eq"] {
+        assert_eq!(runner(id).as_deref(), Some("jest-config"), "{id}");
+    }
+    assert_eq!(runner("npm:test:lint"), None);
+    assert_eq!(runner("npm:ci"), None);
+    assert!(!find(&c, "npm:ci").is_test);
+}
+
+#[test]
+fn jest_scripts_under_yarn_pnp_stay_on_npm() {
+    let dir = project(&[
+        (".pnp.cjs", ""),
+        ("package.json", r#"{"workspaces":["web"],"scripts":{"test":"jest"}}"#),
+        ("web/package.json", r#"{"name":"web","scripts":{"test":"jest"}}"#),
+    ]);
+    let c = detect(dir.path());
+    let npm: Vec<_> = c.iter().filter(|c| c.kind == "npm").collect();
+    assert_eq!(npm.len(), 2);
+    assert!(npm.iter().all(|c| c.extras.test_runner.is_none()));
+}
+
+#[test]
 fn mocha_scripts() {
     let dir = project(&[(
         "package.json",

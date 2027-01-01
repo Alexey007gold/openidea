@@ -107,6 +107,7 @@ export function frameworkFor(config: FrameworkConfig): Framework {
       return "dotnet";
     case "cargo":
       return "cargo";
+    case "jest":
     case "npm":
     case "deno":
     case "bun":

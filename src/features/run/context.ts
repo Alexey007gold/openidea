@@ -19,6 +19,8 @@ import { pytestSelection } from "./testing/pytest";
 import { unittestSelection } from "./testing/pythonUnittest";
 import { rspecSelection } from "./rubyTypes";
 import { frameworkFor } from "./testing";
+import { jsFileArgs } from "./testing/rerun";
+import { withJestBases } from "./jestBases";
 import { goTestParts } from "./goArguments";
 import { cargoTestArgs } from "./cargoType";
 import { goBuildType } from "./goTypes";
@@ -105,7 +107,7 @@ const stem = (p: string) => (p.split("/").pop() ?? p).replace(/\.[^.]+$/, "");
 /** Kinds whose test configs can run a file of this extension. */
 function testKinds(relPath: string): string[] {
   if (/\.cs$/i.test(relPath)) return ["unity-test", "dotnet-test"];
-  if (/\.[cm]?[jt]sx?$/.test(relPath)) return ["npm", "deno", "bun", "node", "cypress"];
+  if (/\.[cm]?[jt]sx?$/.test(relPath)) return ["jest", "npm", "deno", "bun", "node", "cypress"];
   if (/\.py$/.test(relPath)) return ["pytest", "unittest", "python", "django-test"];
   if (/\.php$/.test(relPath)) return ["phpunit"];
   if (/_spec\.rb$/.test(relPath)) return ["rspec", "rake", "ruby"];
@@ -327,12 +329,13 @@ export function testBasesFor(relPath: string, configs: RunConfig[], content?: st
   // The chosen default test runner sets the other one's configurations aside (Autodetect keeps both).
   const runner = pythonTestRunner();
   const other = runner === "pytest" ? "unittest" : runner === "unittest" ? "pytest" : null;
+  const rank = (c: RunConfig) => kinds.indexOf(c.kind === "jest" ? "npm" : c.kind);
   // Configurations produced from a test or file are results of narrowing, never bases for it.
-  const candidates = configs
+  const candidates = withJestBases(configs)
     .filter((c) => c.isTest && kinds.includes(c.kind) && c.kind !== other && !c.id.startsWith("context:"))
     // `node` configurations run a file of their own; only Playwright's (`npx playwright test`) take a test file.
     .filter((c) => c.kind !== "node" || frameworkFor(c) === "playwright")
-    .sort((a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind));
+    .sort((a, b) => rank(a) - rank(b));
   const best = allClosest(byCypress(candidates, relPath), relPath);
   if (best.length) return content === undefined ? best : byRunner(best, content);
   return /\.py$/.test(relPath) ? [implicitPythonTests(relPath, configs, implicitPythonRunner(content ?? ""))] : [];
@@ -382,6 +385,8 @@ export function testConfigFor(
     case "deno":
     case "node":
       return derived(base, relPath, { args: [...base.args, file] });
+    case "jest":
+      return derived(base, relPath, { args: [...base.args, ...jsFileArgs(base, file)], params: undefined });
     case "pytest":
     case "python":
       return derived(base, relPath, pytestSelection(base, [file]));

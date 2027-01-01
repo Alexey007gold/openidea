@@ -69,6 +69,9 @@ pub fn prepare(
     if config.kind == "dotnet" {
         return dotnet(config, out);
     }
+    if config.kind == "jest" {
+        return node(root, config, out);
+    }
     match program.as_str() {
         "node" | "npx" | "tsx" | "ts-node" | "npm" | "pnpm" | "yarn" => node(root, config, out),
         "java" => jvm(root, config, &dir, out, mode),
@@ -1030,6 +1033,13 @@ mod tests {
         c.env.insert("ASYNC_PROFILER_HOME".into(), fake_async_profiler(dir.path()).to_string_lossy().into_owned());
         let prepared = prepare(dir.path(), &c, dir.path(), ProfileMode::LiveObjects, "auto");
         assert!(matches!(prepared, ProfilePrepared::Ready { .. }), "{prepared:?}");
+    }
+
+    #[test]
+    fn jest_run_by_bun_is_profiled_as_node() {
+        let dir = tempfile::tempdir().unwrap();
+        let c = cfg("jest", "bun", &["x", "jest"]);
+        assert!(matches!(prepare(dir.path(), &c, dir.path(), ProfileMode::Cpu, "auto"), ProfilePrepared::Ready { .. }));
     }
 
     #[test]

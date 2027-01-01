@@ -2623,7 +2623,7 @@ pub fn apply_to_run_configs_in(configs: &mut [RunConfig], root: &Path, fallback:
                     path_dirs.push(venv.join(bin_dir()));
                 }
             }
-            "npm" | "node" | "deno" | "bun" => {
+            "npm" | "node" | "deno" | "bun" | "jest" => {
                 // The configuration's own Node interpreter, else the project's.
                 let own = c.extras.params.get("nodeInterpreter").and_then(|p| setting_path(root, p));
                 if let Some(dir) =

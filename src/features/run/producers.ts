@@ -41,7 +41,8 @@ import { firstTopLevelType, scanJvmTargets, simpleClassName } from "./jvmTargets
 import { isWindows } from "./jvmTypes";
 import { inheritedRunTargets } from "./inheritedMain";
 import { withMavenTests } from "./mavenTests";
-import { escapeRegExp } from "./testing/rerun";
+import { escapeRegExp, jsFileArgs } from "./testing/rerun";
+import { withJestBases } from "./jestBases";
 import { pytestSelection } from "./testing/pytest";
 import { unittestSelection } from "./testing/pythonUnittest";
 import { rspecSelection } from "./rubyTypes";
@@ -1560,7 +1561,7 @@ export function produceDirectory(input: ContextInput): Produced | null {
   // Other Gradle test source folders, as Gradle reported them (`src/integrationTest/java`).
   const gradleTests = gradleTestFolder(rel);
   const marked = isTestPath(currentRoots(), rel);
-  const tests = input.configs.filter((c) => c.isTest);
+  const tests = withJestBases(input.configs).filter((c) => c.isTest);
   const closest = (kinds: string[]) =>
     allClosest(
       tests.filter((c) => kinds.includes(c.kind)),
@@ -1619,7 +1620,7 @@ export function produceDirectory(input: ContextInput): Produced | null {
         : make(moduleBase, `Tests in '${pkg}'`, withMavenTests(base.args, `${pkg}.**.*`));
     }
   }
-  const js = closest(["npm", "bun", "deno"]);
+  const js = closest(["jest", "npm", "bun", "deno"]);
   const ruby = marked && !js && rubyDirectory(closest, relToCwd, make, testsIn, root);
   if (ruby) return ruby;
   // The chosen default test runner sets the other one's configurations aside (Autodetect keeps both).
@@ -1662,6 +1663,7 @@ export function produceDirectory(input: ContextInput): Produced | null {
   if (js) {
     const dir = relToCwd(js);
     if (js.kind === "deno") return make(js, testsIn, [...js.args, dir]);
+    if (js.kind === "jest") return make({ ...js, params: undefined }, testsIn, [...js.args, ...jsFileArgs(js, dir)]);
     return make(js, testsIn, js.args.includes("--") ? [...js.args, dir] : [...js.args, "--", dir]);
   }
   return goTests(go);

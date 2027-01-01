@@ -445,6 +445,8 @@ describe("catalogs", () => {
     "calc.py",
     "Pinia",
     "Vitest",
+    "Jest",
+    "jest.config.js",
     "ESLint",
     "HTML",
     "CSS",
