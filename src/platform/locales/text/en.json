@@ -10932,5 +10932,13 @@
   "Clean failed": "Clean failed",
   "Build Unreal project": "Build Unreal project",
   "Select an Unreal Engine project": "Select an Unreal Engine project",
-  "Deletes the build output of the Unreal Engine project": "Deletes the build output of the Unreal Engine project"
+  "Deletes the build output of the Unreal Engine project": "Deletes the build output of the Unreal Engine project",
+  "Run Jest tests": "Run Jest tests",
+  "Jest options": "Jest options",
+  "Passed as --config; empty lets Jest find its configuration": "Passed as --config; empty lets Jest find its configuration",
+  "Jest": "Jest",
+  "jest.config.js": "jest.config.js",
+  "e.g. --runInBand --coverage": "e.g. --runInBand --coverage",
+  "Package manager": "Package manager",
+  "Auto uses the test script's package manager from the gutter, and npx otherwise": "Auto uses the test script's package manager from the gutter, and npx otherwise"
 }

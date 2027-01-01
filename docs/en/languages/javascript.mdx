@@ -272,7 +272,7 @@ In `package.json`, the gutter shows run icons on each `scripts` entry to run or 
 
 **Run Context Configuration** (`⌃⇧R` / `Ctrl+Shift+F10`) on a source file:
 
-- A test file (`*.test.*`, `*.spec.*`, or anything under `__tests__/`) runs through the closest test script with the file added. The gutter icons on `test`, `it` and `describe` blocks run one test or suite by adding `-t <name>`.
+- A test file (`*.test.*`, `*.spec.*`, or anything under `__tests__/`) runs through the closest test script with the file added. The gutter icons on `test`, `it` and `describe` blocks run one test or suite by adding `-t <name>`. A package that lists `jest` in its dependencies (and not `vitest`), or whose test script runs `jest`, uses the **Jest** configuration type instead, run through the script's package manager (`npx jest`, `pnpm exec jest`, …) unless the template's **Package manager** picks another: set **Configuration** in its template to pass a config file as `--config`. Environment variables and options written in the script go in the template too. A script with its own `--config` stays on the script while the template names none, and Yarn Plug'n'Play projects always do.
 - Any other `.js` file runs with `node` (with `deno run` or `bun run` in a project with `deno.json` or `bun.lock`).
 - A `.ts` file runs with Node.js directly on 22.18+ / 23.6+, with `--experimental-strip-types` on 22.6–22.17 and 23.0–23.5, else through `tsx` or `ts-node`.
 

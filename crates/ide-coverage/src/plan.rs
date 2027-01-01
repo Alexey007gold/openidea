@@ -112,6 +112,9 @@ pub fn prepare(root: &Path, config: &RunConfig, out: &Path) -> CoveragePrepared 
     }
     let program = program_name(&config.command);
     let first = config.args.first().map(String::as_str).unwrap_or_default();
+    if config.kind == "jest" {
+        return jest_binary(config, &dir, out);
+    }
     match program.as_str() {
         "cargo" => cargo(config, &dir, out),
         "dotnet" => crate::dotnet::prepare(config, &dir, out),
@@ -121,6 +124,7 @@ pub fn prepare(root: &Path, config: &RunConfig, out: &Path) -> CoveragePrepared 
         "mvn" | "mvnw" => maven(config, &dir),
         "gradle" | "gradlew" => gradle(config, &dir, out),
         "npm" | "pnpm" | "yarn" | "bun" => npm(root, config, &dir, out),
+        "npx" if first == "jest" => jest_binary(config, &dir, out),
         "node" | "npx" | "tsx" | "ts-node" => c8(root, config, &dir, out),
         "ruby" | "bundle" | "rake" | "rspec" | "rails" => ruby(root, config, &dir, out),
         "deno" => crate::deno::prepare(root, config, &dir, out),
@@ -344,7 +348,7 @@ fn npm(root: &Path, config: &RunConfig, dir: &Path, out: &Path) -> CoveragePrepa
             format!("--coverage.reportsDirectory={}", path(out)),
         ]
     } else {
-        vec![s("--coverage"), s("--coverageReporters=lcov"), format!("--coverageDirectory={}", path(out))]
+        jest_coverage_args(out)
     };
     let report =
         CoverageReportSpec::Lcov { runner: runner.to_owned(), path: lcov.into(), base: dir.to_path_buf().into() };
@@ -363,6 +367,21 @@ fn npm(root: &Path, config: &RunConfig, dir: &Path, out: &Path) -> CoveragePrepa
     }
     args.extend(coverage_args);
     ready(runner, config, config.command.clone(), args, report)
+}
+
+fn jest_coverage_args(out: &Path) -> Vec<String> {
+    vec![s("--coverage"), s("--coverageReporters=lcov"), format!("--coverageDirectory={}", path(out))]
+}
+
+fn jest_binary(config: &RunConfig, dir: &Path, out: &Path) -> CoveragePrepared {
+    let mut args = config.args.clone();
+    args.extend(jest_coverage_args(out));
+    let report = CoverageReportSpec::Lcov {
+        runner: s("jest"),
+        path: out.join("lcov.info").into(),
+        base: dir.to_path_buf().into(),
+    };
+    ready("jest", config, config.command.clone(), args, report)
 }
 
 fn c8(root: &Path, config: &RunConfig, dir: &Path, out: &Path) -> CoveragePrepared {
@@ -880,6 +899,35 @@ mod tests {
         assert_eq!(l.command, "npm");
         assert_eq!(&l.args[..3], ["run", "t2", "--"]);
         assert!(l.args.contains(&"--coverage".to_owned()));
+    }
+
+    #[test]
+    fn jest_configurations_use_jests_own_coverage_with_any_package_manager() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        for (command, args) in [
+            ("pnpm", &["exec", "jest", "a.test.ts"][..]),
+            ("yarn", &["jest", "a.test.ts"]),
+            ("bun", &["x", "jest", "a.test.ts"]),
+        ] {
+            let p = prepare(root, &cfg("jest", command, args), root);
+            let (l, _) = launch(&p);
+            assert_eq!(l.command, command);
+            assert_eq!(&l.args[..args.len()], args);
+            assert_eq!(l.args[args.len()], "--coverage");
+        }
+    }
+
+    #[test]
+    fn npx_jest_uses_jests_own_coverage() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let config = cfg("jest", "npx", &["jest", "--config", "ci.js", "a.test.ts"]);
+        let p = prepare(root, &config, root);
+        let (l, _) = launch(&p);
+        assert_eq!(l.command, "npx");
+        assert_eq!(&l.args[..5], ["jest", "--config", "ci.js", "a.test.ts", "--coverage"]);
+        assert!(l.args.contains(&"--coverageReporters=lcov".to_owned()));
     }
 
     #[test]

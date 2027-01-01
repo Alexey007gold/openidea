@@ -412,6 +412,23 @@ fn script_test_runner(script: &str) -> Option<&'static str> {
     (options.contains(&"--test") && !options.iter().any(|t| t.starts_with("--test-reporter"))).then_some("node-test")
 }
 
+fn jest_runner(script: &str, depends: bool) -> Option<&'static str> {
+    let tokens: Vec<&str> = script.split(|c: char| c.is_whitespace() || matches!(c, '&' | '|' | ';')).collect();
+    let jest = tokens.iter().position(|t| matches!(t.rsplit('/').next(), Some("jest" | "jest.js")));
+    let args = &tokens[jest.map_or(0, |at| at + 1)..];
+    let own_config =
+        args.iter().any(|t| *t == "-c" || *t == "--config" || t.starts_with("--config=") || t.starts_with("-c="));
+    (jest.is_some() || depends).then_some(if own_config { "jest-config" } else { "jest" })
+}
+
+fn depends_on(pkg: &Json, name: &str) -> bool {
+    ["dependencies", "devDependencies"].iter().any(|k| pkg.get(k).and_then(|d| d.get(name)).is_some())
+}
+
+fn depends_on_jest(pkg: &Json) -> bool {
+    (depends_on(pkg, "jest") || depends_on(pkg, "jest-cli")) && !depends_on(pkg, "vitest")
+}
+
 /// Node options whose value is the next argument.
 const NODE_VALUE_OPTIONS: &[&str] =
     &["-r", "--require", "--import", "--loader", "--experimental-loader", "-C", "--conditions", "--env-file"];
@@ -440,6 +457,7 @@ fn push_scripts(
     pm: &str,
     prefix: Option<&str>,
     cwd: Option<PathBuf>,
+    jest: bool,
     out: &mut Vec<RunConfig>,
 ) -> HashSet<&'static str> {
     let mut runners = HashSet::new();
@@ -464,6 +482,12 @@ fn push_scripts(
         if let Some(runner) = runner {
             c.extras.test_runner = Some(runner.to_owned());
             runners.insert(runner);
+        } else if jest && is_test_script(script) {
+            let runner = scripts[script].as_str().and_then(|s| jest_runner(s, depends_on_jest(pkg)));
+            if runner == Some("jest") {
+                runners.insert("jest");
+            }
+            c.extras.test_runner = runner.map(str::to_owned);
         }
         out.push(c);
     }
@@ -501,9 +525,7 @@ fn push_cypress(
     cwd: Option<PathBuf>,
     out: &mut Vec<RunConfig>,
 ) {
-    let depends =
-        ["dependencies", "devDependencies"].iter().any(|k| pkg.get(k).and_then(|d| d.get("cypress")).is_some());
-    if runners.contains("cypress") || !(depends || first_existing(dir, CYPRESS_CONFIGS).is_some()) {
+    if runners.contains("cypress") || !(depends_on(pkg, "cypress") || first_existing(dir, CYPRESS_CONFIGS).is_some()) {
         return;
     }
     let (id, name) = match prefix {
@@ -512,6 +534,33 @@ fn push_cypress(
     };
     let mut c = config(id, name, "cypress", "npx", &["cypress", "run"]).in_dir(cwd.clone()).test();
     c.extras.module = cwd.as_deref().map(ide_core::ipc_path::to_ipc);
+    out.push(c);
+}
+
+fn push_jest(
+    pkg: &Json,
+    pm: &str,
+    runners: &HashSet<&str>,
+    prefix: Option<&str>,
+    cwd: Option<PathBuf>,
+    out: &mut Vec<RunConfig>,
+) {
+    if runners.contains("jest") || !depends_on_jest(pkg) {
+        return;
+    }
+    let (command, args): (&str, &[&str]) = match pm {
+        "pnpm" => ("pnpm", &["exec", "jest"]),
+        "yarn" => ("yarn", &["jest"]),
+        "bun" => ("bun", &["x", "jest"]),
+        _ => ("npx", &["jest"]),
+    };
+    let (id, name) = match prefix {
+        Some(p) => (format!("jest:{p}"), format!("{p}: jest")),
+        None => ("jest".to_owned(), "jest".to_owned()),
+    };
+    let mut c = config(id, name, "jest", command, args).in_dir(cwd.clone()).test().debug("js-debug");
+    c.extras.module = cwd.as_deref().map(ide_core::ipc_path::to_ipc);
+    c.extras.test_runner = Some("jest".to_owned());
     out.push(c);
 }
 
@@ -528,7 +577,12 @@ fn detect_node(root: &Path, search: &Search, out: &mut Vec<RunConfig>) {
         let label = ide_core::ipc_path::to_ipc(&rel);
         let prefix = (dir != root).then_some(label.as_str());
         let cwd = (dir != root).then_some(rel);
-        let runners = push_scripts(&pkg, pm, prefix, cwd.clone(), out);
+        let pnp = root.join(".pnp.cjs").is_file();
+        let jest = !pnp && !dir.join(".pnp.cjs").is_file();
+        let runners = push_scripts(&pkg, pm, prefix, cwd.clone(), jest, out);
+        if jest {
+            push_jest(&pkg, pm, &runners, prefix, cwd.clone(), out);
+        }
         push_playwright(&dir, &runners, prefix, cwd.clone(), out);
         push_cypress(&dir, &pkg, &runners, prefix, cwd, out);
         for member_dir in ide_core::project_roots::node_workspace_members(&dir) {
@@ -543,7 +597,10 @@ fn detect_node(root: &Path, search: &Search, out: &mut Vec<RunConfig>) {
                 .map(str::to_owned)
                 .unwrap_or_else(|| ide_core::ipc_path::to_ipc(&rel));
             let name = if dir == root { name } else { format!("{label}:{name}") };
-            let runners = push_scripts(&member, pm, Some(&name), Some(rel.clone()), out);
+            let runners = push_scripts(&member, pm, Some(&name), Some(rel.clone()), jest, out);
+            if jest {
+                push_jest(&member, pm, &runners, Some(&name), Some(rel.clone()), out);
+            }
             push_playwright(&member_dir, &runners, Some(&name), Some(rel.clone()), out);
             push_cypress(&member_dir, &member, &runners, Some(&name), Some(rel), out);
         }

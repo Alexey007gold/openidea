@@ -1255,6 +1255,19 @@ fn npm_config_runs_on_its_own_node_interpreter() {
     assert_eq!(first(&reloaded[0]), "/opt/node18/bin");
 }
 
+#[test]
+fn jest_config_runs_on_the_project_node_interpreter() {
+    if cfg!(windows) {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let mut s = Settings::default();
+    s.languages.node.interpreter = "/opt/node22/bin/node".into();
+    let mut configs = vec![run("jest", "npx", &["jest"])];
+    apply_to_run_configs(&mut configs, tmp.path(), &s);
+    assert_eq!(configs[0].env["PATH"].split(':').next(), Some("/opt/node22/bin"));
+}
+
 fn fake_jdk(dir: &Path) {
     std::fs::create_dir_all(dir.join("bin")).unwrap();
     crate::java::write_test_java(dir);

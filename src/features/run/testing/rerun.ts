@@ -9,7 +9,7 @@ import { formatArgs, parseArgs } from "../configs";
 import { isJunitRunner } from "../application";
 import { JUNIT_RUNNER_MAIN } from "@/platform/javaLaunch";
 import { lastGradleTestTask } from "@/platform/buildModel";
-import { appendScriptArgs } from "../scriptArgs";
+import { appendScriptArgs, dropFlag } from "../scriptArgs";
 import { djangoTestsOf } from "../djangoTypes";
 import { goTestParts, withoutGoSelection } from "../goArguments";
 import { instrumentationClass } from "../gradleModuleTests";
@@ -61,28 +61,13 @@ function splitDashDash(args: string[]): { before: string[]; after: string[] | nu
   return i < 0 ? { before: args, after: null } : { before: args.slice(0, i), after: args.slice(i + 1) };
 }
 
-/** Removes `flag value` / `flag=value` pairs. */
-function dropFlag(args: string[], flags: string[]): string[] {
-  const out: string[] = [];
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i]!;
-    if (flags.includes(a)) {
-      i++;
-      continue;
-    }
-    if (flags.some((f) => a.startsWith(f + "="))) continue;
-    out.push(a);
-  }
-  return out;
-}
-
 function dotnetArgs(base: string[], filter: string): string[] {
   const { before, after } = splitDashDash(base);
   return [...dropFlag(before, ["--filter"]), "--filter", filter, ...(after ? ["--", ...after] : [])];
 }
 
 /** A file as the runner's argument: Vitest looks for the text, Jest takes a pattern; a script may run either. */
-function jsFileArgs(config: RunConfig, file: string): string[] {
+export function jsFileArgs(config: RunConfig, file: string): string[] {
   if (!/[()[\]{}+*?^$|]/.test(file)) return [file];
   const runner = [config.command, ...config.args].map(runnerOf).find((r) => r !== null);
   if (runner === "vitest") return [file];
@@ -107,11 +92,12 @@ function jsArgs(config: RunConfig, paths: string[][]): string[] | null {
   const flags = ["-t", "--testNamePattern", ...(project === null ? [] : ["--project"])];
   const args = after === null ? dropFlag(before, flags) : [...before, "--", ...dropFlag(after, flags)];
   const filter = names.length ? ["-t", `^(?:${names.join("|")})$`] : [];
-  return appendScriptArgs(config.command, args, [
+  const extra = [
     ...files.flatMap((f) => jsFileArgs(config, f)),
     ...filter,
     ...(project === null ? [] : ["--project", project]),
-  ]);
+  ];
+  return config.kind === "jest" ? [...args, ...extra] : appendScriptArgs(config.command, args, extra);
 }
 
 /**

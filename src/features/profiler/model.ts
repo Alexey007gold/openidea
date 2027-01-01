@@ -45,7 +45,8 @@ export function profilerSupports(
   // dotnet-trace runs on this machine only.
   if (config.kind === "dotnet") return !config.target;
   const program = programName(config.command);
-  if (["node", "npx", "tsx", "ts-node", "npm", "pnpm", "yarn", "java"].includes(program)) return true;
+  if (config.kind === "jest" || ["node", "npx", "tsx", "ts-node", "npm", "pnpm", "yarn", "java"].includes(program))
+    return true;
   if (program === "cargo") return linux && config.args.find((a) => !a.startsWith("+")) === "run";
   if (config.kind === "native") return linux;
   return isPython(config);

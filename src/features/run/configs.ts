@@ -136,6 +136,8 @@ export function configIcon(config: Pick<RunConfig, "kind" | "isTest"> & { id?: s
       return "tomcat";
     case "npm":
       return "file-npm";
+    case "jest":
+      return "file-js";
     case "bun":
       return "file-bun";
     case "deno":

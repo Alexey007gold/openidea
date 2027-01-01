@@ -122,6 +122,74 @@ fn node_test_scripts() {
 }
 
 #[test]
+fn jest_scripts() {
+    let dir = project(&[(
+        "package.json",
+        r#"{"scripts":{"test":"jest","test:cov":"node_modules/.bin/jest --coverage","test:esm":"node --experimental-vm-modules node_modules/jest/bin/jest.js","test:e2e":"jest --config ./test/jest-e2e.json","test:short":"jest -c ci.js","test:eq":"jest --config=x.js","test:lint":"eslint jest.config.js","ci":"jest --ci"}}"#,
+    )]);
+    let c = detect(dir.path());
+    let runner = |id: &str| find(&c, id).extras.test_runner.clone();
+    for id in ["npm:test", "npm:test:cov", "npm:test:esm"] {
+        assert_eq!(runner(id).as_deref(), Some("jest"), "{id}");
+    }
+    for id in ["npm:test:e2e", "npm:test:short", "npm:test:eq"] {
+        assert_eq!(runner(id).as_deref(), Some("jest-config"), "{id}");
+    }
+    assert_eq!(runner("npm:test:lint"), None);
+    assert_eq!(runner("npm:ci"), None);
+    assert!(!find(&c, "npm:ci").is_test);
+}
+
+#[test]
+fn a_jest_dependency_marks_test_scripts_that_do_not_name_it() {
+    let dir = project(&[(
+        "package.json",
+        r#"{"devDependencies":{"jest":"30"},"scripts":{"test":"bash scripts/run.sh","test:e2e":"bash scripts/run.sh --config e2e.js"}}"#,
+    )]);
+    let c = detect(dir.path());
+    assert_eq!(find(&c, "npm:test").extras.test_runner.as_deref(), Some("jest"));
+    assert_eq!(find(&c, "npm:test:e2e").extras.test_runner.as_deref(), Some("jest-config"));
+    assert!(c.iter().all(|c| c.kind != "jest"));
+}
+
+#[test]
+fn a_jest_dependency_without_a_test_script_gets_a_configuration() {
+    let dir = project(&[("package.json", r#"{"devDependencies":{"jest-cli":"30"}}"#), ("pnpm-lock.yaml", "")]);
+    let c = detect(dir.path());
+    let jest = find(&c, "jest");
+    assert_eq!((jest.kind.as_str(), cmdline(jest).as_str()), ("jest", "pnpm exec jest"));
+    assert!(jest.is_test);
+    assert_eq!(jest.extras.test_runner.as_deref(), Some("jest"));
+}
+
+#[test]
+fn jest_is_not_assumed_beside_vitest_or_without_a_dependency() {
+    for package in [
+        r#"{"devDependencies":{"jest":"30","vitest":"3"},"scripts":{"test":"vitest"}}"#,
+        r#"{"scripts":{"test":"bash scripts/run.sh"}}"#,
+    ] {
+        let dir = project(&[("package.json", package)]);
+        let c = detect(dir.path());
+        assert_eq!(find(&c, "npm:test").extras.test_runner, None, "{package}");
+        assert!(c.iter().all(|c| c.kind != "jest"), "{package}");
+    }
+}
+
+#[test]
+fn jest_scripts_under_yarn_pnp_stay_on_npm() {
+    let dir = project(&[
+        (".pnp.cjs", ""),
+        ("package.json", r#"{"workspaces":["web"],"devDependencies":{"jest":"30"},"scripts":{"test":"jest"}}"#),
+        ("web/package.json", r#"{"name":"web","scripts":{"test":"jest"}}"#),
+    ]);
+    let c = detect(dir.path());
+    let npm: Vec<_> = c.iter().filter(|c| c.kind == "npm").collect();
+    assert_eq!(npm.len(), 2);
+    assert!(npm.iter().all(|c| c.extras.test_runner.is_none()));
+    assert!(c.iter().all(|c| c.kind != "jest"));
+}
+
+#[test]
 fn mocha_scripts() {
     let dir = project(&[(
         "package.json",

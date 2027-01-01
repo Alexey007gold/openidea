@@ -40,6 +40,7 @@ import { sphinxType } from "./sphinxType";
 import { doctestType, pythonType, unittestType } from "./pythonTypes";
 import { phpunitType } from "./phpunitTypes";
 import { cypressType } from "./cypressType";
+import { jestType } from "./jestType";
 import { UNITY_CONFIG_KIND, unityConsoleType, unityTestType } from "./unity";
 
 export const COMPOUND = "compound";
@@ -623,6 +624,7 @@ export const BUILTIN_TYPES: readonly RunConfigTypeContribution[] = [
   node,
   bun,
   cypressType,
+  jestType,
   gradle,
   maven,
   godot,

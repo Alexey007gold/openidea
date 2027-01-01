@@ -273,7 +273,7 @@ Vue、Astro 和 Angular 服务器也会使用这里选择的版本。在 Vue 项
 
 在源文件中使用 **运行上下文配置**（`⌃⇧R` / `Ctrl+Shift+F10`）：
 
-- 测试文件（`*.test.*`、`*.spec.*`，或 `__tests__/` 下的文件）通过最近的测试脚本运行，并把该文件作为参数传入。`test`、`it`、`describe` 块旁的边栏图标通过追加 `-t <name>` 只运行单个测试或测试组。
+- 测试文件（`*.test.*`、`*.spec.*`，或 `__tests__/` 下的文件）通过最近的测试脚本运行，并把该文件作为参数传入。`test`、`it`、`describe` 块旁的边栏图标通过追加 `-t <name>` 只运行单个测试或测试组。依赖中包含 `jest`（且不含 `vitest`）或测试脚本运行 `jest` 的包改用 **Jest** 配置类型，通过脚本的软件包管理器运行（`npx jest`、`pnpm exec jest` 等），也可在模板的 **Package manager** 中指定：在其模板中设置 **Configuration**，即可作为 `--config` 传入配置文件。脚本中的环境变量和选项也要写在模板里。自带 `--config` 的脚本在模板未指定配置文件时仍通过脚本运行；Yarn Plug'n'Play 项目始终通过脚本运行。
 - 其他 `.js` 文件用 `node` 运行（项目含 `deno.json` 或 `bun.lock` 时改用 `deno run` 或 `bun run`）。
 - `.ts` 文件在 Node.js 22.18+ / 23.6+ 上直接运行，在 22.6–22.17 和 23.0–23.5 上加 `--experimental-strip-types`，更早的版本则通过 `tsx` 或 `ts-node` 运行。
 
